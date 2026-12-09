@@ -2,145 +2,264 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>KLENO Premium Payment</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-
-  <style>
-    :root{
-      --brand:#66D4FF;
-      --muted:#666;
-      --card-radius:12px;
-      --shadow: 0 6px 18px rgba(0,0,0,0.06);
-      --success:#1e9b3a;
-      --danger:#d32f2f;
-    }
-
-    html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;background:#fff;color:#222}
-    header{background:var(--brand);color:#000;padding:12px 14px;display:flex;align-items:center;justify-content:center;position:relative}
-    header h1{margin:0;font-size:18px;font-weight:700;color:#000}
-    .container{padding:14px;max-width:920px;margin:0 auto}
-
-    .intro{text-align:center;margin:18px 0}
-    .intro h2{margin:0 0 8px;font-size:22px}
-    .intro p{margin:0;color:var(--muted)}
-
-    .tiers{display:grid;gap:12px}
-    @media(min-width:900px){.tiers{grid-template-columns:1fr 1fr}}
-
-    .card{background:#fff;border-radius:var(--card-radius);box-shadow:var(--shadow);overflow:hidden}
-    .card .header{padding:12px;background:linear-gradient(90deg,#f7fbff,var(--brand));color:#000;font-weight:700;text-align:center}
-    .card .body{padding:12px}
-
-    .feature{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #f2f2f2}
-    .feature:last-child{border-bottom:0}
-    .feature .icon{width:20px;height:20px;flex:0 0 20px}
-    .feature .text{font-size:14px;color:#111}
-
-    .promo{padding:12px;text-align:center;font-weight:700;color:#111}
-
-    .payment-card{margin-top:18px;border-radius:var(--card-radius);box-shadow:var(--shadow);padding:14px;background:#fff}
-    .payment-row{display:flex;gap:10px;align-items:center;margin-bottom:12px}
-    .payment-row label{min-width:140px;font-weight:600;font-size:14px}
-    .input{flex:1}
-    input[type="text"], input[type="tel"], select{
-      width:100%;padding:10px;border-radius:8px;border:1px solid #e6e6e6;font-size:14px
-    }
-
-    .radio-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-    .radio-item{display:flex;gap:8px;align-items:center}
-
-    .cta{display:flex;gap:12px;justify-content:center;margin-top:12px}
-    .btn{background:var(--brand);border:none;padding:12px 20px;border-radius:30px;color:#fff;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.08)}
-    .btn[disabled]{opacity:.6;cursor:not-allowed}
-
-    .operators{display:flex;gap:18px;justify-content:center;margin-top:14px}
-    .op{display:flex;flex-direction:column;align-items:center;gap:6px}
-    .op img{width:48px;height:48px;object-fit:contain;border-radius:50%;background:#fff;padding:6px;box-shadow:0 2px 6px rgba(0,0,0,0.06)}
-
-    .message{margin-top:12px;text-align:center;font-weight:700}
-    .message.success{color:var(--success)}
-    .message.error{color:var(--danger)}
-
-    .small-note{font-size:13px;color:var(--muted);text-align:center;margin-top:8px}
-    .debug-pre{white-space:pre-wrap;font-family:monospace;background:#fafafa;border:1px solid #eee;padding:10px;border-radius:8px;margin-top:12px}
-  </style>
+  <title>Premium Access | KLENO</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#0AA0DF" />
+  <link rel="stylesheet" href="/static/css/app.css?v=20261204-1" onerror="if(!this.dataset.r){this.dataset.r=1;setTimeout(()=>{this.href=this.href.split('&r=')[0]+'&r='+Date.now()},1500)}" />
 </head>
 <body>
-  <header><h1>Premium Access</h1></header>
+  <header class="clean-topbar">
+    <a class="clean-back-btn" id="backHomeLink" href="/homepage.html" aria-label="Back to Home">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5"></path>
+        <path d="M12 19l-7-7 7-7"></path>
+      </svg>
+    </a>
+    <button type="button" class="clean-back-btn" id="checkoutBackBtn" aria-label="Back to plans" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5"></path>
+        <path d="M12 19l-7-7 7-7"></path>
+      </svg>
+    </button>
+    <span class="clean-topbar-title" id="pageTopTitle">Choose Your Plan</span>
+    <span style="width:38px;"></span>
+  </header>
 
-  <main class="container">
-    <section class="intro">
-      <h2>Unlock Premium</h2>
-      <p>Maps, direct landlord contact and priority features for premium users. Payment via Airtel Mobile Money.</p>
-    </section>
+  <main class="payment-container">
+    <!-- VIEW 1: PLAN COMPARISON (mockup 13.20.43 (1).jpeg) -->
+    <div id="plansView">
+      <section class="plans-hero">
+        <h1>Choose Your Plan</h1>
+        <p>Unlock the full potential of KLENO boarding house search</p>
+        <div class="promo-banner-pill" id="plansPromoBanner">SPECIAL INTRODUCTORY OFFER — 50% OFF FIRST MONTH</div>
+        <div><a class="plans-demo-link" href="/detail.html?demo=1&guide=1">Unsure how Maps &amp; Yango work? Try the free live demo →</a></div>
+        <div id="activeSubBanner" class="message" style="display:none;margin-top:12px;"></div>
+      </section>
 
-    <section class="tiers" aria-label="Plans">
-      <div class="card">
-        <div class="header" style="background:#f2f2f2">Free Plan</div>
-        <div class="body">
-          <div class="feature"><div class="icon">✅</div><div class="text">Browse boarding houses</div></div>
-          <div class="feature"><div class="icon">✅</div><div class="text">Check room availability</div></div>
-          <div class="feature"><div class="icon">⚠️</div><div class="text">Maps & directions — Premium only</div></div>
-          <div class="feature"><div class="icon">✅</div><div class="text">Direct landlord contact — free during beta</div></div>
+      <section class="tiers-grid" aria-label="Subscription Plans">
+        <article class="plan-card free">
+          <div class="plan-head">
+            <div class="plan-icon-box" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                <line x1="2" y1="10" x2="22" y2="10"></line>
+              </svg>
+            </div>
+            <div>
+              <strong>Free Plan</strong>
+              <span>Essential</span>
+            </div>
+          </div>
+
+          <div class="plan-price-row">
+            <span class="plan-price-big">ZMW 0</span>
+          </div>
+          <div class="plan-subnote">Permanently Free · Basic student search</div>
+
+          <ul class="plan-checklist">
+            <li class="plan-check-item">
+              <span style="color:#10B981;font-weight:800;">✓</span>
+              <div><strong>Browse boarding houses</strong></div>
+            </li>
+            <li class="plan-check-item">
+              <span style="color:#10B981;font-weight:800;">✓</span>
+              <div><strong>Check room availability</strong></div>
+            </li>
+            <li class="plan-check-item">
+              <span style="color:#10B981;font-weight:800;">✓</span>
+              <div><strong>Direct landlord contact</strong></div>
+            </li>
+            <li class="plan-check-item">
+              <span style="color:#D97706;font-weight:800;">⚙</span>
+              <div>
+                <strong>View yearbook &amp; events</strong>
+                <small style="color:#B45309;">Under maintenance • Coming soon</small>
+              </div>
+            </li>
+            <li class="plan-check-item">
+              <span style="color:#64748B;">🔒</span>
+              <div>
+                <strong>Maps &amp; directions</strong>
+                <small>Available on Premium</small>
+              </div>
+            </li>
+            <li class="plan-check-item">
+              <span style="color:#64748B;">🔒</span>
+              <div>
+                <strong>Pin favorite houses</strong>
+                <small>Available on Premium</small>
+              </div>
+            </li>
+          </ul>
+
+          <button type="button" class="plan-cta-outline" disabled>Current Plan</button>
+        </article>
+
+        <article class="plan-card premium">
+          <span class="popular-ribbon">MOST POPULAR / 50% OFF</span>
+          <div class="plan-head">
+            <div class="plan-icon-box" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2H5v-2z"></path>
+              </svg>
+            </div>
+            <div>
+              <strong>Premium Plan</strong>
+              <span>Full Student Access</span>
+            </div>
+          </div>
+
+          <div class="plan-subnote" id="premiumOfferTag" style="margin-bottom:2px;font-weight:700;">Special 50% cut</div>
+          <div class="plan-price-row">
+            <span class="plan-price-big" id="premiumPriceAmount">ZMW 15</span>
+            <span class="plan-price-period" id="premiumPricePeriod">/ first month</span>
+          </div>
+          <div class="plan-strike" id="premiumStrikePrice">ZMW 30</div>
+          <div class="plan-subnote" id="premiumSubnote" style="margin-bottom:6px;">50% off for first month, then ZMW 30/mo</div>
+          <div><span class="plan-save-pill" id="premiumSavePill">SAVE 50% NOW • Early bird trial</span></div>
+
+          <ul class="plan-checklist">
+            <li class="plan-check-item">
+              <span style="color:#6EE7B7;font-weight:800;">✓</span>
+              <div>
+                <strong>Maps &amp; directions</strong>
+                <small>Functional &amp; Active</small>
+              </div>
+            </li>
+            <li class="plan-check-item">
+              <span style="color:#6EE7B7;font-weight:800;">✓</span>
+              <div>
+                <strong>Direct landlord contact</strong>
+                <small>Functional &amp; Active</small>
+              </div>
+            </li>
+            <li class="plan-check-item">
+              <span style="color:#6EE7B7;font-weight:800;">✓</span>
+              <div>
+                <strong>Pin favorite houses</strong>
+                <small>Functional &amp; Active</small>
+              </div>
+            </li>
+            <li class="plan-check-item">
+              <span style="color:#FDE68A;font-weight:800;">⚙</span>
+              <div>
+                <strong>KLENO safe-arrival tracking</strong>
+                <small>Under maintenance • Coming soon</small>
+              </div>
+            </li>
+            <li class="plan-check-item">
+              <span style="color:#FDE68A;font-weight:800;">⚙</span>
+              <div>
+                <strong>Priority support &amp; alerts</strong>
+                <small>Under maintenance • Coming soon</small>
+              </div>
+            </li>
+          </ul>
+
+          <button type="button" class="plan-cta-white" id="choosePremiumBtn">Get Premium — ZMW 15 →</button>
+        </article>
+      </section>
+
+      <p class="small-note" style="margin-top:20px;">Secure payment via Mobile Money</p>
+      <div class="operators-mini">
+        <img src="/static/assets/images/AIRTEL.webp" alt="Airtel Money">
+        <img src="/static/assets/images/MTN.webp" alt="MTN MoMo">
+        <img src="/static/assets/images/ZAMTEL.png" alt="Zamtel Kwacha">
+      </div>
+    </div>
+
+    <!-- VIEW 2: CHECKOUT (mockup 13.20.43.jpeg) -->
+    <div id="checkoutView" hidden>
+      <section class="checkout-summary-card">
+        <h2>Unlock Premium</h2>
+        <p>Instant automatic activation via Airtel Money, MTN MoMo, or Zamtel Kwacha.</p>
+        <div class="checkout-promo-chip" id="checkoutPromoChip">50% OFF SPECIAL INTRODUCTORY OFFER</div>
+        <div class="checkout-plan-line" id="checkoutPlanLine">
+          <strong>Premium Plan</strong> — <strong>ZMW 15</strong> for your first month (then ZMW 30/mo)
         </div>
+      </section>
+
+      <div class="section-label-row">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F2744" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+          <line x1="2" y1="10" x2="22" y2="10"></line>
+        </svg>
+        <span>Payment Method</span>
       </div>
 
-      <div class="card">
-        <div class="header">Premium Plan</div>
-        <div class="body">
-          <div class="feature"><div class="icon">✅</div><div class="text">Browse boarding houses</div></div>
-          <div class="feature"><div class="icon">✅</div><div class="text">Check room availability</div></div>
-          <div class="feature"><div class="icon">✅</div><div class="text">Maps & directions</div></div>
-          <div class="feature"><div class="icon">⚠️</div><div class="text">Pin favorites — under maintenance</div></div>
-          <div class="feature"><div class="icon">✅</div><div class="text">Direct landlord contact</div></div>
+      <section class="payment-method-box" aria-label="Payment Method">
+        <div id="storedPhoneContainer"></div>
 
-          <div class="promo">Early users promo: 50% discount</div>
+        <div id="customPhoneFields">
+          <div class="form-field" style="margin:6px 0 10px;">
+            <label for="phoneInput">Mobile Money Number</label>
+            <input id="phoneInput" type="tel" placeholder="+260 97..." />
+          </div>
+
+          <div class="form-field" style="margin:6px 0 4px;">
+            <label for="operatorSelect">Operator</label>
+            <select id="operatorSelect">
+              <option value="auto">Auto detect</option>
+              <option value="airtel">Airtel Money</option>
+              <option value="mtn">MTN MoMo</option>
+              <option value="zamtel">Zamtel Kwacha</option>
+            </select>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="payment-card" aria-label="Payment">
-      <div style="text-align:center;margin-bottom:12px"><strong>Payment Method</strong></div>
-
-      <div id="storedPhoneContainer" style="margin-bottom:12px"></div>
-
-      <div class="payment-row">
-        <label for="phoneInput">Mobile Money Number</label>
-        <div class="input">
-          <input id="phoneInput" type="tel" placeholder="e.g. 0971234567 or +260971234567" />
-        </div>
-      </div>
-
-      <div class="payment-row">
-        <label for="operatorSelect">Operator</label>
-        <div class="input">
-          <select id="operatorSelect">
-            <option value="auto">Auto detect</option>
-            <option value="airtel">Airtel</option>
-            <option value="mtn">MTN</option>
-            <option value="zamtel">Zamtel</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="small-note">Only Airtel is supported right now. MTN and Zamtel are shown for reference.</div>
-
-      <div class="cta">
-        <button id="payBtn" class="btn">Pay ZMW 75 / 150</button>
-      </div>
+      <button id="payBtn" class="primary-button">🔒 Pay ZMW 15 • First Month</button>
+      <button id="checkStatusBtn" type="button" class="plan-cta-outline" style="margin-top:10px;width:100%;" hidden>🔄 I Approved — Check Payment Status</button>
+      <div class="small-note">Secured payment via Mobile Money</div>
 
       <div id="statusMessage" class="message" role="status" aria-live="polite"></div>
 
-      <div class="operators" aria-hidden="false">
-        <div class="op"><img src="/static/assets/images/MTN.webp" alt="MTN"><div style="font-size:12px;color:var(--muted)">MTN</div></div>
-        <div class="op"><img src="/static/assets/images/AIRTEL.webp" alt="Airtel"><div style="font-size:12px;color:var(--muted)">Airtel</div></div>
-        <div class="op"><img src="/static/assets/images/ZAMTEL.png" alt="Zamtel"><div style="font-size:12px;color:var(--muted)">Zamtel</div></div>
+      <section class="operators-info-card">
+        <div class="operators-shield" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="m9 12 2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <strong>Supported Mobile Money Operators</strong>
+          <p>Securely pay with your preferred Zambian mobile money account: Airtel Money, MTN MoMo, or Zamtel Kwacha.</p>
+        </div>
+      </section>
+
+      <div class="operators-badges">
+        <div class="op-badge-item">
+          <div class="op-circle-wrap">
+            <img src="/static/assets/images/MTN.webp" alt="MTN MoMo">
+            <span class="op-check-dot">✓</span>
+          </div>
+          <strong>MTN MoMo</strong>
+          <span>Active • Ready</span>
+        </div>
+        <div class="op-badge-item">
+          <div class="op-circle-wrap">
+            <img src="/static/assets/images/AIRTEL.webp" alt="Airtel Money">
+            <span class="op-check-dot">✓</span>
+          </div>
+          <strong>Airtel Money</strong>
+          <span>Active • Ready</span>
+        </div>
+        <div class="op-badge-item">
+          <div class="op-circle-wrap">
+            <img src="/static/assets/images/ZAMTEL.png" alt="Zamtel Kwacha">
+            <span class="op-check-dot">✓</span>
+          </div>
+          <strong>Zamtel Kwacha</strong>
+          <span>Active • Ready</span>
+        </div>
       </div>
 
+      <p class="small-note" style="margin-top:16px;">Supports Airtel Money, MTN MoMo, and Zamtel Kwacha with automatic 30-day access unlock.</p>
       <div id="debug" class="debug-pre" style="display:none"></div>
-    </section>
+      <div class="small-note" style="margin-top:14px;">🔒 Secure Mobile Money Transaction</div>
+    </div>
   </main>
 
-  <script type="module" src="/static/javascript/payment_page.js"></script>
+  <script type="module" src="/static/javascript/payment_page.js?v=20261204-1"></script>
 </body>
 </html>

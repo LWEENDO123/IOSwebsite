@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0AA0DF">
+  <title>How KLENO Works | KLENO</title>
+  <style>img{max-width:100%;height:auto}[hidden]{display:none!important}.slide-screen{display:none}.slide-screen.active{display:flex;flex-direction:column}.mission-illustration,.slide-illustration{max-height:44vh;width:auto;max-width:100%;object-fit:contain}</style>
+  <link rel="stylesheet" href="/static/css/app.css?v=20261204-1" onerror="if(!this.dataset.r){this.dataset.r=1;setTimeout(()=>{this.href=this.href.split('&r=')[0]+'&r='+Date.now()},1500)}">
+</head>
+<body class="mission-page-bg">
+  <main class="sliders-shell mission-shell" id="missionShell">
+    <section class="slide-screen mission-slide active" aria-label="Welcome to KLENO">
+      <div class="slide-hero slide-hero--mission">
+        <button type="button" class="slide-skip mission-skip" data-skip>Skip</button>
+        <div class="mission-art-stage">
+          <img
+            class="mission-illustration"
+            src="/static/assets/images/mission_direct_landlord.jpg?v=20261129-5"
+            alt="Student connecting directly with boarding house landlord"
+          >
+        </div>
+      </div>
+
+      <div class="slide-sheet mission-sheet">
+        <div class="slide-sheet-inner">
+          <p class="mission-eyebrow">STEP 1 OF 3 · WELCOME TO KLENO</p>
+          <h1 class="slide-title" id="missionWelcomeTitle">Welcome to KLENO!</h1>
+          <p class="slide-copy">
+            See real boarding houses near your campus and call the landlord directly — no middlemen.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide-screen mission-slide" aria-label="We take you right to the gate">
+      <div class="slide-hero slide-hero--mission">
+        <button type="button" class="slide-skip mission-skip" data-skip>Skip</button>
+        <div class="mission-art-stage">
+          <img
+            class="mission-illustration"
+            src="/static/assets/images/mission_visit_schedule.jpg?v=20261129-5"
+            alt="Student navigating to a boarding house with Google Maps and Yango"
+          >
+        </div>
+      </div>
+
+      <div class="slide-sheet mission-sheet">
+        <div class="slide-sheet-inner">
+          <p class="mission-eyebrow">STEP 2 OF 3 · WE TAKE YOU THERE</p>
+          <h1 class="slide-title">We'll take you right to the gate</h1>
+          <p class="slide-copy">
+            Tap once to get Google Maps directions or book a Yango ride straight to the gate.
+          </p>
+          <a class="mission-demo-link" href="/detail.html?demo=1&guide=1">Try Live Yango &amp; Maps Demo →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide-screen mission-slide" aria-label="Live rooms, honest prices">
+      <div class="slide-hero slide-hero--mission">
+        <button type="button" class="slide-skip mission-skip" data-skip>Skip</button>
+        <div class="mission-art-stage">
+          <img
+            class="mission-illustration"
+            src="/static/assets/images/mission_live_availability.jpg?v=20261129-5"
+            alt="Student checking live room availability and verified prices"
+          >
+        </div>
+      </div>
+
+      <div class="slide-sheet mission-sheet">
+        <div class="slide-sheet-inner">
+          <p class="mission-eyebrow">STEP 3 OF 3 · YOU'RE ALL SET</p>
+          <h1 class="slide-title">Live rooms, honest prices</h1>
+          <p class="slide-copy">
+            Check open rooms and real prices updated by the boarding house itself.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <div class="mission-footer">
+      <div class="slide-sheet-inner">
+        <div class="slide-dots" id="dots" role="tablist" aria-label="Slide progress"></div>
+        <div class="slide-actions">
+          <button type="button" class="slide-back-btn" id="backBtn" hidden>Back</button>
+          <button type="button" class="slide-next-pill" id="nextBtn">Next →</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { userSession } from "/static/javascript/api.js?v=20261204-1";
+
+    const slides = Array.from(document.querySelectorAll(".slide-screen"));
+    const dotsContainer = document.getElementById("dots");
+    const backBtn = document.getElementById("backBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const skipButtons = document.querySelectorAll("[data-skip]");
+    const shell = document.getElementById("missionShell");
+    const welcomeTitle = document.getElementById("missionWelcomeTitle");
+    let currentSlide = 0;
+
+    const savedName = (localStorage.getItem("first_name") || "").trim();
+    if (welcomeTitle && savedName) {
+      welcomeTitle.textContent = `Welcome, ${savedName}!`;
+    }
+
+    function finishMission() {
+      localStorage.setItem("missionSeen", "true");
+      localStorage.removeItem("postSignupMissionPending");
+
+      const session = userSession();
+      if (session.accessToken && session.userId) {
+        window.location.replace("/homepage.html");
+      } else {
+        window.location.replace("/login.html?signup=success");
+      }
+    }
+
+    function render() {
+      slides.forEach((slide, idx) => slide.classList.toggle("active", idx === currentSlide));
+      dotsContainer.innerHTML = slides
+        .map(
+          (_, idx) =>
+            `<button type="button" class="slide-dot ${idx === currentSlide ? "active" : ""}" data-dot="${idx}" aria-label="Go to slide ${idx + 1}" aria-selected="${idx === currentSlide ? "true" : "false"}"></button>`
+        )
+        .join("");
+
+      dotsContainer.querySelectorAll("[data-dot]").forEach((dot) => {
+        dot.addEventListener("click", () => {
+          currentSlide = Number(dot.dataset.dot);
+          render();
+        });
+      });
+
+      backBtn.hidden = currentSlide === 0;
+      nextBtn.textContent = currentSlide === slides.length - 1 ? "Explore Boarding Houses →" : "Next →";
+    }
+
+    nextBtn.addEventListener("click", () => {
+      if (currentSlide < slides.length - 1) {
+        currentSlide += 1;
+        render();
+      } else {
+        finishMission();
+      }
+    });
+
+    backBtn.addEventListener("click", () => {
+      if (currentSlide > 0) {
+        currentSlide -= 1;
+        render();
+      }
+    });
+
+    skipButtons.forEach((btn) => btn.addEventListener("click", finishMission));
+
+    // Touch swipe support for mobile devices
+    let touchStartX = 0;
+    shell.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0]?.clientX || 0;
+    }, { passive: true });
+    shell.addEventListener("touchend", (e) => {
+      const endX = e.changedTouches[0]?.clientX || 0;
+      const delta = endX - touchStartX;
+      if (Math.abs(delta) < 48) return;
+      if (delta < 0 && currentSlide < slides.length - 1) {
+        currentSlide += 1;
+        render();
+      } else if (delta > 0 && currentSlide > 0) {
+        currentSlide -= 1;
+        render();
+      }
+    }, { passive: true });
+
+    render();
+  </script>
+</body>
+</html>

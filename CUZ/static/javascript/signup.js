@@ -1,3 +1,5 @@
+import { API_BASE, API_KEY } from "./api.js?v=20261204-1";
+
 const signupForm = document.getElementById("signupForm");
 const signupBtn = document.getElementById("signupBtn");
 const messageEl = document.getElementById("message");
@@ -23,11 +25,11 @@ signupForm.addEventListener("submit", async (e) => {
   signupBtn.innerHTML = `<span class="spinner"></span> Signing Up...`;
 
   try {
-    const res = await fetch("https://klenoboardinghouse-production.up.railway.app/users/student_signup", {
+    const res = await fetch(`${API_BASE}/users/student_signup`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": "d17809df9e6c4e33801af1c5ee9d11da"
+        "x-api-key": API_KEY
       },
       body: JSON.stringify(body)
     });

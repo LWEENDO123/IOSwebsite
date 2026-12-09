@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0AA0DF">
+  <title>Choose Your University | KLENO</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=20261204-1">
+</head>
+<body>
+  <div class="uni-page-shell">
+    <header class="clean-topbar">
+      <a class="clean-back-btn" href="/onboarding.html" aria-label="Back to role selection">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5"></path>
+          <path d="M12 19l-7-7 7-7"></path>
+        </svg>
+      </a>
+      <span class="clean-topbar-title">Choose Your University</span>
+      <span style="width:38px;"></span>
+    </header>
+
+    <main class="uni-main">
+      <div class="uni-search-row">
+        <label class="uni-search-box">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input id="uniSearch" type="search" placeholder="Search university..." autocomplete="off">
+        </label>
+        <button type="button" class="uni-filter-btn" id="clearUniSearchBtn" aria-label="Reset search" title="Clear filter">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="21" x2="4" y2="14"></line>
+            <line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line>
+            <line x1="20" y1="12" x2="20" y2="3"></line>
+            <line x1="1" y1="14" x2="7" y2="14"></line>
+            <line x1="9" y1="8" x2="15" y2="8"></line>
+            <line x1="17" y1="16" x2="23" y2="16"></line>
+          </svg>
+        </button>
+      </div>
+
+      <p class="choose-uni-prompt">Please choose your</p>
+      <div class="uni-title-bar">UNIVERSITY</div>
+
+      <div class="uni-grid" id="uniGrid">
+        <button type="button" class="uni-card" data-uni="CUZ" data-search="cavendish university cuz lusaka">
+          <span class="uni-check-badge" aria-hidden="true">✓</span>
+          <div class="uni-logo-wrap">
+            <img src="/static/assets/images/CUZ.jpg" alt="Cavendish University Zambia">
+          </div>
+          <span class="uni-card-name">Cavendish Main Campus</span>
+          <span class="uni-card-city">Lusaka</span>
+        </button>
+
+        <button type="button" class="uni-card" data-uni="UNILUS" data-search="university of lusaka unilus lusaka">
+          <span class="uni-check-badge" aria-hidden="true">✓</span>
+          <div class="uni-logo-wrap">
+            <img src="/static/assets/images/UNILUS.jpg" alt="UNILUS Main Campus">
+          </div>
+          <span class="uni-card-name">UNILUS Main Campus</span>
+          <span class="uni-card-city">Lusaka</span>
+        </button>
+
+        <button type="button" class="uni-card" data-uni="CHRESO" data-search="chreso university lusaka">
+          <span class="uni-check-badge" aria-hidden="true">✓</span>
+          <div class="uni-logo-wrap">
+            <img src="/static/assets/images/CHRESO.png" alt="Chreso University">
+          </div>
+          <span class="uni-card-name">Chreso University</span>
+          <span class="uni-card-city">Lusaka</span>
+        </button>
+
+        <button type="button" class="uni-card" data-uni="UNZAM" data-search="university of zambia unza unzam lusaka">
+          <span class="uni-check-badge" aria-hidden="true">✓</span>
+          <div class="uni-logo-wrap">
+            <img src="/static/assets/images/UNZA.png" alt="UNZA Main Campus">
+          </div>
+          <span class="uni-card-name">UNZA Main Campus</span>
+          <span class="uni-card-city">Lusaka</span>
+        </button>
+      </div>
+
+      <div class="uni-sticky-footer">
+        <button type="button" class="primary-button" id="continueUniBtn" disabled>Continue</button>
+        <p class="onboarding-footer-link">Already registered? <a href="/login.html">Login</a></p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const cards = Array.from(document.querySelectorAll('[data-uni]'));
+    const continueBtn = document.getElementById('continueUniBtn');
+    const searchInput = document.getElementById('uniSearch');
+    const clearSearchBtn = document.getElementById('clearUniSearchBtn');
+    let selectedUni = '';
+
+    function selectUniversity(uni) {
+      selectedUni = uni;
+      cards.forEach((card) => {
+        const isMatch = card.dataset.uni === uni;
+        card.classList.toggle('selected', isMatch);
+        card.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      });
+      continueBtn.disabled = !selectedUni;
+    }
+
+    const saved = localStorage.getItem('selected_university');
+    if (saved && cards.some((card) => card.dataset.uni === saved)) {
+      selectUniversity(saved);
+    }
+
+    cards.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectUniversity(btn.dataset.uni);
+      });
+    });
+
+    continueBtn.addEventListener('click', () => {
+      if (!selectedUni) return;
+      localStorage.setItem('onboardingCompleted', 'true');
+      localStorage.setItem('selected_university', selectedUni);
+      window.location.href = `/signup.html?university=${encodeURIComponent(selectedUni)}`;
+    });
+
+    function filterCards() {
+      const q = searchInput.value.trim().toLowerCase();
+      cards.forEach((card) => {
+        const text = (card.dataset.search || card.textContent || '').toLowerCase();
+        card.style.display = !q || text.includes(q) ? 'flex' : 'none';
+      });
+    }
+
+    searchInput.addEventListener('input', filterCards);
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      filterCards();
+      searchInput.focus();
+    });
+  </script>
+</body>
+</html>

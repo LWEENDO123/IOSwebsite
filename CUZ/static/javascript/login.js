@@ -1,5 +1,4 @@
-const baseUrl = "https://klenoboardinghouse-production.up.railway.app";
-const apiKey = "d17809df9e6c4e33801af1c5ee9d11da";
+import { API_BASE as baseUrl, API_KEY as apiKey } from "./api.js?v=20261204-1";
 
 /**
  * Helper to perform authorized POST requests

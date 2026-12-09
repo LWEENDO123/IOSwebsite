@@ -3,6 +3,7 @@ import mimetypes
 import logging
 import boto3
 from fastapi import FastAPI, Request, HTTPException
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import (
@@ -55,7 +56,28 @@ class ForceHTTPSMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         return response
 
+
+class StaticCacheMiddleware(BaseHTTPMiddleware):
+    """Apply aggressive caching to versioned assets and revalidation to HTML shells."""
+
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        path = request.url.path.lower()
+        if path.startswith("/static/"):
+            if "v=" in request.url.query:
+                response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+            elif path.startswith("/static/assets/"):
+                response.headers.setdefault("Cache-Control", "public, max-age=604800")
+            else:
+                response.headers.setdefault("Cache-Control", "public, max-age=3600")
+        elif not path.startswith("/media/") and not path.startswith("/debug/") and path != "/heartbeat":
+            response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
+
 app.add_middleware(ForceHTTPSMiddleware)
+app.add_middleware(StaticCacheMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 # Point Jinja2 directly to CUZ (since templates are here)
 templates = Jinja2Templates(directory=BASE_DIR)

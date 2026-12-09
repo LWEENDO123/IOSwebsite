@@ -2,195 +2,99 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Kleno Intro Sliders</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-  <link rel="stylesheet" href="css/style.css">
-  <style>
-    /* Slider-specific styles */
-    body, html {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      font-family: Arial, sans-serif;
-    }
-
-    .slide {
-      display: none;
-      height: 100vh;
-      color: white;
-      padding: 28px;
-      box-sizing: border-box;
-      text-align: center;
-    }
-
-    .slide.active {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-    }
-
-    .slide h2 {
-      font-size: 32px;
-      font-weight: bold;
-      margin-bottom: 20px;
-    }
-
-    .slide p {
-      font-size: 16px;
-      color: rgba(255,255,255,0.8);
-      line-height: 1.5;
-      white-space: pre-line;
-    }
-
-    .controls {
-      position: absolute;
-      bottom: 28px;
-      left: 0;
-      right: 0;
-      text-align: center;
-    }
-
-    .dots {
-      margin-bottom: 12px;
-    }
-
-    .dot {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      margin: 0 6px;
-      background: white;
-      border-radius: 8px;
-      opacity: 0.5;
-      transition: all 0.25s ease;
-    }
-
-    .dot.active {
-      width: 20px;
-      opacity: 1;
-      box-shadow: 0 0 4px rgba(0,0,0,0.3);
-    }
-
-    .buttons {
-      display: flex;
-      justify-content: space-between;
-      padding: 0 24px;
-    }
-
-    .buttons button {
-      padding: 12px 20px;
-      border-radius: 8px;
-      border: none;
-      cursor: pointer;
-      font-size: 14px;
-    }
-
-    .btn-skip, .btn-back {
-      background: transparent;
-      color: white;
-    }
-
-    .btn-next {
-      background: white;
-      color: black;
-    }
-
-    .top-skip {
-      position: absolute;
-      top: 24px;
-      right: 16px;
-      color: white;
-      cursor: pointer;
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0AA0DF">
+  <title>Welcome | KLENO</title>
+  <style>img{max-width:100%;height:auto}[hidden]{display:none!important}.slide-screen{display:none}.slide-screen.active{display:flex;flex-direction:column}.mission-illustration,.slide-illustration{max-height:44vh;width:auto;max-width:100%;object-fit:contain}</style>
+  <link rel="stylesheet" href="/static/css/app.css?v=20261204-1">
 </head>
-<body>
+<body class="mission-page-bg">
+  <main class="sliders-shell mission-shell">
+    <section class="slide-screen mission-slide active" aria-label="Welcome to KLENO">
+      <div class="slide-hero slide-hero--sky">
+        <button type="button" class="slide-skip" data-skip>Skip</button>
+        <img class="slide-illustration" src="/static/assets/images/onboarding_smart.png?v=20261129-4" alt="Student and landlord shaking hands">
+      </div>
 
-  <!-- Slides -->
-  <div id="slide0" class="slide active" style="background:#66D4FF;">
-    <h2>Welcome to Kleno</h2>
-    <p>🏠 Your gateway to smarter student living and seamless boarding management.
+      <div class="slide-sheet">
+        <div class="slide-sheet-inner">
+          <p class="mission-eyebrow">WELCOME TO KLENO</p>
+          <h1 class="slide-title">Welcome to KLENO</h1>
+          <p class="slide-copy">
+            Finding a boarding house shouldn't be stressful. Let's take a quick ride and show you how KLENO makes it easy.
+          </p>
+        </div>
+      </div>
+    </section>
 
-Whether you're a student searching for a place that fits your budget and lifestyle, 
-or a landlord looking to fill empty rooms with ease.</p>
-  </div>
+    <section class="slide-screen mission-slide" aria-label="Everything in One Place">
+      <div class="slide-hero slide-hero--ice">
+        <button type="button" class="slide-skip" data-skip>Skip</button>
+        <img class="slide-illustration" src="/static/assets/images/onboarding_manage.png?v=20261129-4" alt="Students browsing boarding house listings on KLENO">
+      </div>
 
-  <div id="slide1" class="slide" style="background:#4BC0E8;">
-    <h2>Smart & Transparent</h2>
-    <p>Kleno bridges the gap between students and landlords.
+      <div class="slide-sheet">
+        <div class="slide-sheet-inner">
+          <p class="mission-eyebrow">SIMPLE &amp; HONEST</p>
+          <h1 class="slide-title">Everything in One Place</h1>
+          <p class="slide-copy">
+            Browse real boarding houses near your campus with honest prices — no guesswork, no middlemen.
+          </p>
+        </div>
+      </div>
+    </section>
 
-Students enjoy real-time availability and transparent listings, 
-while landlords easily manage inquiries and spaces.</p>
-  </div>
-
-  <div id="slide2" class="slide" style="background:#2EA6D1;">
-    <h2>Manage & Simplify</h2>
-    <p>Landlords gain visibility and control with modern tools — no more guesswork or delays.
-
-Let's make finding and managing boarding simpler, faster, and fairer for everyone.</p>
-  </div>
-
-  <!-- Top-right Skip -->
-  <div class="top-skip" onclick="skipIntro()">Skip</div>
-
-  <!-- Bottom controls -->
-  <div class="controls">
-    <div class="dots" id="dots"></div>
-    <div class="buttons">
-      <button class="btn-back" onclick="prevSlide()">Back</button>
-      <button class="btn-next" onclick="nextSlide()" id="nextBtn">Next</button>
+    <div class="mission-footer">
+      <div class="slide-sheet-inner">
+        <div class="slide-dots" id="dots"></div>
+        <div class="slide-actions">
+          <button type="button" class="slide-back-btn" id="backBtn" hidden>Back</button>
+          <button type="button" class="slide-next-pill" id="nextBtn">Let's Go →</button>
+        </div>
+      </div>
     </div>
-  </div>
+  </main>
 
   <script>
-    const slides = document.querySelectorAll('.slide');
+    const slides = Array.from(document.querySelectorAll('.slide-screen'));
     const dotsContainer = document.getElementById('dots');
+    const backBtn = document.getElementById('backBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const skipButtons = document.querySelectorAll('[data-skip]');
     let currentSlide = 0;
 
-    function renderDots() {
-      dotsContainer.innerHTML = '';
-      slides.forEach((_, i) => {
-        const dot = document.createElement('span');
-        dot.className = 'dot' + (i === currentSlide ? ' active' : '');
-        dotsContainer.appendChild(dot);
-      });
-    }
-
-    function showSlide(index) {
-      slides.forEach((s, i) => {
-        s.classList.toggle('active', i === index);
-      });
-      currentSlide = index;
-      renderDots();
-      document.getElementById('nextBtn').textContent = 
-        currentSlide === slides.length - 1 ? 'Get Started' : 'Next';
-    }
-
-    function nextSlide() {
-      if (currentSlide < slides.length - 1) {
-        showSlide(currentSlide + 1);
-      } else {
-        // Mark intro as seen and go to login
-        localStorage.setItem('introSeen', 'true');
-        window.location.href = 'login.html';
-      }
-    }
-
-    function prevSlide() {
-      if (currentSlide > 0) {
-        showSlide(currentSlide - 1);
-      }
-    }
-
-    function skipIntro() {
+    function completeIntro() {
       localStorage.setItem('introSeen', 'true');
-      window.location.href = 'login.html';
+      window.location.href = '/onboarding.html';
     }
 
-    // Initialize
-    renderDots();
-    showSlide(0);
+    function render() {
+      slides.forEach((slide, idx) => slide.classList.toggle('active', idx === currentSlide));
+      dotsContainer.innerHTML = slides
+        .map((_, idx) => `<span class="slide-dot ${idx === currentSlide ? 'active' : ''}"></span>`)
+        .join('');
+      backBtn.hidden = currentSlide === 0;
+      nextBtn.textContent = currentSlide === slides.length - 1 ? 'Get Started →' : "Let's Go →";
+    }
+
+    nextBtn.addEventListener('click', () => {
+      if (currentSlide < slides.length - 1) {
+        currentSlide += 1;
+        render();
+      } else {
+        completeIntro();
+      }
+    });
+
+    backBtn.addEventListener('click', () => {
+      if (currentSlide > 0) {
+        currentSlide -= 1;
+        render();
+      }
+    });
+
+    skipButtons.forEach((btn) => btn.addEventListener('click', completeIntro));
+    render();
   </script>
 </body>
 </html>

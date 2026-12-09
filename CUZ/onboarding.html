@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0AA0DF">
+  <title>Choose your role | KLENO</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=20261204-1">
+</head>
+<body>
+  <main class="onboarding-page">
+    <div class="onboarding-inner">
+      <div class="kleno-logo-stack">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#0AA0DF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5"></path>
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+          <path d="M9 21v-6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6"></path>
+        </svg>
+        <span class="kleno-wordmark">KLENO</span>
+        <p class="kleno-tagline">Student Accommodation</p>
+      </div>
+
+      <h1 class="onboarding-heading">Choose your role</h1>
+      <p class="onboarding-subheading">Select how you want to use KLENO today</p>
+
+      <div class="role-buttons">
+        <button type="button" class="role-button role-primary" id="studentRoleBtn">
+          <span class="role-icon-badge" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+              <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+            </svg>
+          </span>
+          <span class="role-text">
+            <strong>Student</strong>
+            <span>Search boarding houses, check availability &amp; directions</span>
+          </span>
+        </button>
+
+        <button type="button" class="role-button" id="landlordRoleBtn">
+          <span class="role-icon-badge" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 21h18"></path>
+              <path d="M5 21V7l8-4v18"></path>
+              <path d="M19 21V11l-6-4"></path>
+              <path d="M9 9h1M9 13h1M9 17h1"></path>
+            </svg>
+          </span>
+          <span class="role-text">
+            <strong>Landlord</strong>
+            <span>Manage rooms, spaces &amp; student inquiries</span>
+          </span>
+        </button>
+      </div>
+
+      <p class="onboarding-footer-link">Already have an account? <a href="/login.html">Student Login</a> &bull; <a href="/landlord_login.html">Landlord Login</a></p>
+    </div>
+  </main>
+  <script>
+    document.getElementById('studentRoleBtn').addEventListener('click', () => {
+      localStorage.setItem('introSeen', 'true');
+      window.location.href = '/choose_university.html';
+    });
+
+    document.getElementById('landlordRoleBtn').addEventListener('click', () => {
+      localStorage.setItem('introSeen', 'true');
+      window.location.href = '/landlord_login.html';
+    });
+  </script>
+</body>
+</html>

@@ -1,185 +1,227 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <title>Boarding House Detail</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-  <style>
-    :root {
-      --accent: #66D4FF;
-      --text: #222;
-      --muted: #666;
-      --shadow: 0 2px 8px rgba(0,0,0,0.08);
-      --radius: 14px;
-    }
-
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f7f8fa;
-      color: var(--text);
-    }
-
-    .app-bar {
-      background: var(--accent);
-      color: white;
-      padding: 16px;
-      font-size: 18px;
-      font-weight: bold;
-      text-align: center;
-    }
-
-    .container {
-      max-width: 480px;
-      margin: auto;
-      padding: 14px;
-    }
-
-    h2 {
-      margin-bottom: 4px;
-    }
-
-    .location {
-      color: var(--muted);
-      font-size: 14px;
-      margin-top: 0;
-    }
-
-    /* =========================
-       SLIDER
-    ========================= */
-    .slider {
-      position: relative;
-      width: 100%;
-      height: 280px;
-      overflow: hidden;
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      background: #ddd;
-    }
-
-    .slider-track {
-      display: flex;
-      height: 100%;
-      transition: transform 0.35s ease;
-    }
-
-    .slide {
-      min-width: 100%;
-      height: 100%;
-      flex-shrink: 0;
-    }
-
-    .slide img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .nav-btn {
-      position: absolute;
-      top: 50%;
-      transform: translateY(-50%);
-      border: none;
-      background: rgba(0,0,0,0.4);
-      color: white;
-      font-size: 22px;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      cursor: pointer;
-      z-index: 10;
-    }
-
-    .prev {
-      left: 10px;
-    }
-
-    .next {
-      right: 10px;
-    }
-
-    /* Actions */
-    .actions {
-      display: flex;
-      justify-content: space-around;
-      margin: 16px 0;
-    }
-
-    .action-icon {
-      width: 50px;
-      height: 50px;
-      border-radius: 50%;
-      border: none;
-      background: white;
-      box-shadow: var(--shadow);
-      cursor: pointer;
-    }
-
-    .action-icon img {
-      width: 26px;
-      height: 26px;
-    }
-
-    .card {
-      background: white;
-      padding: 14px;
-      margin-top: 14px;
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-    }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0AA0DF">
+  <title>Boarding Details | KLENO</title>
+  <style>img{max-width:100%;height:auto}[hidden]{display:none!important}.fab-circle img{width:24px;height:24px;object-fit:contain}.amenity-chip img{width:22px;height:22px;object-fit:contain}.topbar .icon-button svg,.bottom-nav svg{width:20px;height:20px}</style>
+  <link rel="stylesheet" href="/static/css/app.css?v=20261204-1" onerror="if(!this.dataset.r){this.dataset.r=1;setTimeout(()=>{this.href=this.href.split('&r=')[0]+'&r='+Date.now()},1500)}">
+  <script type="module" src="/static/javascript/detail.js?v=20261204-1"></script>
 </head>
 <body>
+  <div id="detailApp">
+    <header class="topbar detail-topbar">
+      <button type="button" class="icon-button" id="backButton" aria-label="Go back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5"></path>
+          <path d="M12 19l-7-7 7-7"></path>
+        </svg>
+      </button>
+      <span class="clean-topbar-title" id="detailTopbarTitle">Boarding Details</span>
+      <div class="detail-topbar-actions">
+        <button type="button" class="icon-button" id="openQuickActionsGuide" aria-label="How to use quick actions" title="Quick Actions Guide">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </button>
+        <button type="button" class="icon-button" id="shareHouseTop" aria-label="Share boarding house" title="Share">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+        </button>
+        <button type="button" class="icon-button" id="saveHouseTop" aria-label="Pin boarding house" title="Save listing">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
 
-<header class="app-bar">Boarding House Detail</header>
+    <main class="detail-content">
+      <div class="demo-mode-banner" id="demoNoticeBanner" hidden>
+        <div class="demo-mode-badge-row">
+          <span class="demo-mode-pill">LIVE DEMO</span>
+          <span class="demo-mode-sub">Demonstration Only</span>
+        </div>
+        <p class="demo-mode-text">
+          Not in our database. Tap Google Maps, Yango, Call, or Bus Stop to see how KLENO works.
+        </p>
+        <div class="demo-banner-actions">
+          <button type="button" class="demo-banner-btn" id="demoReplayGuideBtn">Replay Guide</button>
+          <a href="/homepage.html" class="demo-banner-link">Real Listings →</a>
+        </div>
+      </div>
 
-<main class="container">
+      <div class="detail-gallery" id="gallery">
+        <div class="house-placeholder">⌂</div>
+        <div class="gallery-controls">
+          <button type="button" id="previousImage" aria-label="Previous image">‹</button>
+          <button type="button" id="nextImage" aria-label="Next image">›</button>
+        </div>
+        <span class="gallery-counter" id="galleryCounter" hidden>1 / 1</span>
+        <div class="gallery-dots" id="galleryDots" hidden></div>
+      </div>
 
-  <h2 id="listingTitle"></h2>
-  <p class="location"></p>
+      <h1 class="detail-title" id="houseName">LOADING…</h1>
+      <div class="detail-meta-line">
+        <p class="detail-location" id="houseLocation"></p>
+        <span class="campus-badge" id="campusBadge" hidden>Near University Campus</span>
+      </div>
+      <div class="detail-trust-line" id="detailTrustLine">
+        <span class="detail-rating" id="detailRating" hidden></span>
+        <div class="verified-row" id="verifiedBadge" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="m9 12 2 2 4-4"></path>
+          </svg>
+          <span>Verified Accommodation</span>
+        </div>
+      </div>
 
-  <!-- SLIDER -->
-  <div class="slider">
-    <button class="nav-btn prev" id="prevBtn">&#10094;</button>
+      <section class="commute-card" id="commuteCard" hidden>
+        <div class="commute-card-header">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+            <circle cx="12" cy="10" r="3"></circle>
+          </svg>
+          <h2>Location &amp; Commute</h2>
+        </div>
+        <div class="commute-card-row">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="13" cy="4" r="2"></circle>
+            <path d="m10 22 2-7 3 2v5"></path>
+            <path d="m7 13 3-4 4 2 3 1"></path>
+            <path d="m10 15-3 5"></path>
+          </svg>
+          <div>
+            <p class="commute-primary" id="commutePrimary"></p>
+            <p class="commute-secondary" id="commuteSecondary"></p>
+          </div>
+        </div>
+      </section>
 
-    <div id="imageSlider" class="slider-track"></div>
+      <section class="callout-card callout-info" id="descriptionCard" hidden>
+        <h2 class="callout-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <span>Space Overview</span>
+        </h2>
+        <p id="houseDescription"></p>
+      </section>
 
-    <button class="nav-btn next" id="nextBtn">&#10095;</button>
+      <section class="callout-card callout-warn" id="conditionsCard" hidden>
+        <h2 class="callout-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <line x1="7" y1="9" x2="17" y2="9"></line>
+            <line x1="7" y1="13" x2="13" y2="13"></line>
+          </svg>
+          <span>Current Conditions</span>
+        </h2>
+        <p id="conditions"></p>
+      </section>
+
+      <section class="legend-card" aria-label="Room Status Legend">
+        <h3>Room Status Legend</h3>
+        <div class="legend-pills">
+          <span class="status-pill-tag avail"><span class="legend-dot avail" style="margin:0;"></span>AVAILABLE</span>
+          <span class="status-pill-tag unavail"><span class="legend-dot unavail" style="margin:0;"></span>UNAVAILABLE</span>
+          <span class="status-pill-tag unsup">NOT SUPPORTED</span>
+        </div>
+        <ul class="legend-list">
+          <li><span class="legend-dot avail"></span><span><strong>Available</strong> — Open spaces ready to book.</span></li>
+          <li><span class="legend-dot unavail"></span><span><strong>Unavailable</strong> — Currently full. Check back later or call the landlord.</span></li>
+          <li><span class="legend-dot unsup"></span><span><strong>Not supported</strong> — This room type isn't offered here.</span></li>
+        </ul>
+      </section>
+
+      <h2 class="detail-heading">ROOM TYPES</h2>
+      <div class="room-grid" id="roomGrid"></div>
+
+      <h2 class="detail-heading">AMENITIES &amp; FACILITIES</h2>
+      <div class="amenities-grid" id="amenities"></div>
+    </main>
+
+    <div class="detail-fab-stack" id="detailFabStack" aria-label="Boarding house actions">
+      <div class="fab-item" data-guide-fab="google">
+        <span class="fab-guide-tag" aria-hidden="true">Google Maps</span>
+        <button type="button" class="fab-circle" id="googleDirections" title="Google Maps Directions">
+          <img src="/static/assets/icons/direction.png" alt="Google Maps" width="24" height="24" decoding="async">
+        </button>
+      </div>
+      <div class="fab-item" data-guide-fab="yango">
+        <span class="fab-guide-tag" aria-hidden="true">Yango Ride</span>
+        <a class="fab-circle is-loading" id="yangoDirections" href="#" target="_blank" aria-disabled="true" title="Preparing Yango route…">
+          <img src="/static/assets/icons/yango.png" alt="Yango" width="24" height="24" decoding="async">
+        </a>
+      </div>
+      <div class="fab-item" data-guide-fab="call">
+        <span class="fab-guide-tag" aria-hidden="true">Call Landlord</span>
+        <button type="button" class="fab-circle fab-call" id="callLandlord" title="Call Landlord">
+          <img src="/static/assets/icons/phone-call.png" alt="Call Landlord" width="24" height="24" decoding="async">
+        </button>
+      </div>
+      <div class="fab-item" data-guide-fab="bus">
+        <span class="fab-guide-tag" aria-hidden="true">Bus Stop</span>
+        <button type="button" class="fab-circle fab-bus" id="busDirections" title="Bus Stop Directions">
+          <img src="/static/assets/icons/bus.png" alt="Bus Stop" width="24" height="24" decoding="async">
+        </button>
+      </div>
+    </div>
+
+    <div class="spotlight-backdrop home-guide-backdrop" id="spotlightBackdrop" hidden aria-hidden="true"></div>
+    <div class="spotlight-card home-guide-card" id="spotlightCard" role="dialog" aria-modal="true" aria-labelledby="spotlightTitle" hidden aria-hidden="true">
+      <div class="spotlight-top-row">
+        <span class="spotlight-step-pill" id="spotlightStepPill">1 OF 4 · GOOGLE MAPS</span>
+        <button type="button" class="spotlight-skip" id="spotlightSkipBtn">Skip</button>
+      </div>
+
+      <div class="spotlight-preview-badge" id="spotlightPreviewBadge" hidden></div>
+
+      <h3 class="spotlight-title" id="spotlightTitle">Google Maps</h3>
+      <p class="spotlight-copy" id="spotlightCopy">
+        Opens Google Maps with this boarding house already pinned so you can head straight to the gate.
+      </p>
+
+      <div class="spotlight-footer">
+        <div class="spotlight-dots" id="spotlightDots"></div>
+        <div class="spotlight-actions">
+          <button type="button" class="spotlight-back-btn" id="spotlightBackBtn" hidden>Back</button>
+          <button type="button" class="spotlight-next-btn" id="spotlightNextBtn">Next →</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Quick navigation">
+      <a class="bottom-link active" href="/homepage.html?tab=home">
+        <span class="nav-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path><path d="M9 21v-6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6"></path></svg></span>
+        <span>Home</span>
+      </a>
+      <a class="bottom-link" href="/homepage.html?tab=available">
+        <span class="nav-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="m9 12 2 2 4-4"></path></svg></span>
+        <span>Available</span>
+      </a>
+      <a class="bottom-link" href="/homepage.html?tab=pinned">
+        <span class="nav-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg></span>
+        <span>Pinned</span>
+      </a>
+      <a class="bottom-link" href="/homepage.html?tab=events">
+        <span class="nav-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></span>
+        <span>Events</span>
+      </a>
+    </nav>
   </div>
 
-  <!-- ACTIONS -->
-  <div class="actions">
-    <button id="phoneBtn" class="action-icon">
-      <img src="/static/assets/icons/phone-call.png">
-    </button>
-
-    <button id="googleBtn" class="action-icon">
-      <img src="/static/assets/icons/direction.png">
-    </button>
-
-    <button id="yangoBtn" class="action-icon">
-      <img src="/static/assets/icons/yango.png">
-    </button>
-
-    <button id="arrivalBtn" class="action-icon">
-      <img src="/static/assets/icons/bus.png">
-    </button>
-  </div>
-
-  <div class="card">
-    <h3>Space Overview</h3>
-    <div class="space-description"></div>
-  </div>
-
-  <div class="card">
-    <h3>Conditions</h3>
-    <div class="conditions"></div>
-  </div>
-
-</main>
-
-<script type="module" src="/static/javascript/detail.js"></script>
+  <div class="toast" id="toast" role="status"></div>
 </body>
 </html>

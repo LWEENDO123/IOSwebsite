@@ -1,12 +1,13 @@
 // /static/javascript/homepage.js
 import { authorizedGet } from "./tokenManager.js";
+import { API_BASE } from "./api.js?v=20261204-1";
 
 console.log("🚀 HOMEPAGE CONTROLLER STARTED");
 
 /* ===============================
    GLOBAL CONFIG
 ================================ */
-const BASE_URL = "https://klenoboardinghouse-production.up.railway.app";
+const BASE_URL = API_BASE;
 
 const studentId = localStorage.getItem("user_id") || "";
 const currentUserUniversity = localStorage.getItem("user_university") || "";
@@ -59,7 +60,7 @@ function getGenderIcon(gender) {
 }
 
 function normalizeImageUrl(url) {
-  if (!url) return "https://via.placeholder.com/400x200";
+  if (!url) return "";
   if (url.startsWith("http")) return url;
   if (!url.startsWith("/media/")) {
     return `${BASE_URL}/media/${url.replace(/^\/+/, "")}`;
@@ -115,8 +116,6 @@ function goToDetail(house) {
   console.log("🌍 FINAL URL:", finalUrl);
   console.groupEnd();
 
-  debugger; // 🔥 STOP HERE TO VERIFY PARAMS
-
   window.location.href = finalUrl;
 }
 
@@ -137,7 +136,7 @@ function renderHouse(house) {
   const location = house.location || "";
 
   card.innerHTML = `
-    <img src="${coverImage}" alt="${name}" loading="lazy">
+    ${coverImage ? `<img src="${coverImage}" alt="${name}" loading="lazy">` : `<div class="house-placeholder">⌂</div>`}
     <div class="info">
       <div class="details">
         <p class="house-name">${name}</p>
@@ -224,7 +223,6 @@ async function fetchHouses(refresh = false) {
 
   console.group("📡 FETCH HOUSES");
   console.log("URL:", url);
-  debugger;
 
   try {
     const res = await fetchWithAuthFallback(url);

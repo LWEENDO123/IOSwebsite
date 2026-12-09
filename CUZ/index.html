@@ -2,72 +2,58 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Splash Screen</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-  <link rel="stylesheet" href="/static/css/style.css">
-  <style>
-    /* Splash-specific styles */
-    .splash-container {
-      background: #66D4FF;
-      width: 100%;
-      height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      color: white;
-      font-family: Arial, sans-serif;
-    }
-
-    .splash-title {
-      font-size: 96px;
-      font-weight: 100;
-      text-shadow: -19px 17px 10px rgba(0,0,0,0.26);
-    }
-
-    .splash-footer {
-      position: absolute;
-      bottom: 28px;
-      left: 0;
-      right: 0;
-      text-align: center;
-    }
-
-    .beta-label {
-      display: inline-block;
-      padding: 6px 12px;
-      border-radius: 12px;
-      background: rgba(255,255,255,0.12);
-      font-weight: bold;
-      letter-spacing: 1.5px;
-    }
-
-    .beta-text {
-      margin-top: 8px;
-      font-size: 13px;
-      color: rgba(255,255,255,0.7);
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0AA0DF">
+  <title>KLENO</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=20261204-1">
 </head>
 <body>
-  <div class="splash-container">
-    <div class="splash-title">KLENO</div>
-
-    <div class="splash-footer">
-      <div class="beta-label">BETA</div>
-      <div class="beta-text">This app is in BETA — features may change.</div>
+  <main class="splash-screen">
+    <div class="splash-badge" aria-hidden="true">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 10.5L12 3l9 7.5"></path>
+        <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+        <path d="M9 21v-6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6"></path>
+      </svg>
     </div>
-  </div>
+    <h1 class="splash-wordmark">KLENO</h1>
+    <p class="splash-subtitle">Loading your KLENO experience…</p>
+  </main>
+  <script type="module">
+    import { userSession, refreshSession } from "/static/javascript/api.js?v=20261204-1";
 
-  <script>
-    // Redirect after 3 seconds
-    setTimeout(() => {
-      // Decide where to go next
-      // For now, always go to login.html
-      window.location.href = "login.html";
-      // If you want to show sliders first:
-      // window.location.href = "sliders.html";
-    }, 3000);
+    async function routeFromSplash() {
+      const session = userSession();
+      const missionPending = localStorage.getItem("postSignupMissionPending") === "true";
+      if (session.accessToken && session.userId && session.role) {
+        window.location.replace(missionPending ? "/mission.html" : "/homepage.html");
+        return;
+      }
+
+      if (session.refreshToken) {
+        const refreshed = await refreshSession().catch(() => false);
+        const updated = userSession();
+        if (refreshed && updated.accessToken && updated.role) {
+          window.location.replace(missionPending ? "/mission.html" : "/homepage.html");
+          return;
+        }
+      }
+
+      const introSeen = localStorage.getItem("introSeen") === "true";
+      const onboardingCompleted = localStorage.getItem("onboardingCompleted") === "true";
+
+      window.setTimeout(() => {
+        if (!introSeen) {
+          window.location.replace("/sliders.html");
+        } else if (!onboardingCompleted) {
+          window.location.replace("/onboarding.html");
+        } else {
+          window.location.replace("/login.html");
+        }
+      }, 900);
+    }
+
+    routeFromSplash();
   </script>
 </body>
 </html>

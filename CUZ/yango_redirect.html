@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0AA0DF">
+  <title>Opening Yango | KLENO</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=20261204-1">
+  <script type="module" src="/static/javascript/yango_redirect.js?v=20261204-1"></script>
+</head>
+<body>
+  <div class="redirect-page">
+    <header class="clean-topbar">
+      <button type="button" class="clean-back-btn" id="backToKlenoBtn" aria-label="Back to KLENO">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5"></path>
+          <path d="M12 19l-7-7 7-7"></path>
+        </svg>
+      </button>
+      <span class="clean-topbar-title" id="redirectHeaderLabel">Yango Route</span>
+      <span style="width:38px;"></span>
+    </header>
+
+    <main class="redirect-main">
+      <section class="redirect-card" aria-live="polite">
+        <div class="redirect-spinner-wrap" id="redirectVisual">
+          <div class="redirect-spinner" id="redirectSpinner"></div>
+          <img class="redirect-yango-icon" src="/static/assets/icons/yango.png" alt="Yango">
+          <span class="redirect-countdown" id="countdownBadge" hidden>3</span>
+        </div>
+
+        <h1 class="redirect-title" id="redirectTitle">Preparing Yango Route…</h1>
+        <p class="redirect-status" id="redirectStatus">Getting your GPS location… (0s)</p>
+
+        <div class="redirect-steps" aria-label="Progress">
+          <div class="redirect-step active" id="stepGps">
+            <span class="step-dot"></span>
+            <span>GPS</span>
+          </div>
+          <div class="redirect-step" id="stepRoute">
+            <span class="step-dot"></span>
+            <span>Route</span>
+          </div>
+          <div class="redirect-step" id="stepLaunch">
+            <span class="step-dot"></span>
+            <span>Launch</span>
+          </div>
+        </div>
+
+        <div class="redirect-actions" id="redirectActions" hidden>
+          <a class="primary-button" id="openAppBtn" href="#">Open in Yango App</a>
+          <a class="secondary-pill-button" id="openLiteBtn" href="#">Open Yango Lite (Web)</a>
+        </div>
+
+        <a class="redirect-url-preview" id="generatedLinkPreview" href="#" hidden></a>
+
+        <div class="redirect-error" id="redirectError" hidden>
+          <p id="redirectErrorText">Could not prepare your Yango route.</p>
+          <button type="button" class="primary-button" id="retryRedirectBtn">Try Again</button>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
