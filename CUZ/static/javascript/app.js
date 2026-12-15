@@ -1,5 +1,5 @@
 import { apiFetch, escapeHtml, getCachedPosition, isLegacyYangoBrowser, mediaUrl, openExternalLink, prewarmGpsCache, requestCurrentPosition, resolveRouteUrl, userSession, clearSession } from "./api.js?v=20261204-1";
-import { renderRolePortal } from "./portal.js?v=20261209-1";
+import { renderRolePortal } from "./portal.js?v=20261215-3";
 
 const session = userSession();
 const root = document.getElementById("app");
@@ -30,36 +30,59 @@ const TAB_TITLES = {
   yearbook: "Yearbook",
 };
 
+const KALINGALINGA_CLUSTER = ["UNZAM", "CHRESO", "UNILUSM", "CUZMED"];
+
 const STORE_CLUSTERS = {
-  UNZAM: ["UNZAM", "CHRESO", "UNILUS"],
-  UNZA: ["UNZAM", "CHRESO", "UNILUS"],
-  CHRESO: ["UNZAM", "CHRESO", "UNILUS"],
-  UNILUS: ["UNZAM", "CHRESO", "UNILUS"],
-  CUZ: ["CUZ"],
+  UNZAM: KALINGALINGA_CLUSTER,
+  UNZA: KALINGALINGA_CLUSTER,
+  UNZM: KALINGALINGA_CLUSTER,
+  CHRESO: KALINGALINGA_CLUSTER,
+  UNILUSM: KALINGALINGA_CLUSTER,
+  UNILUS: KALINGALINGA_CLUSTER,
+  CUZMED: KALINGALINGA_CLUSTER,
+  CUZM: ["CUZM"],
+  CUZ: ["CUZM"],
 };
 
 const campuses = [
-  ["UNZAM", "UNZAM (UNZA)"],
-  ["CUZ", "CUZ (Cavendish)"],
-  ["CHRESO", "CHRESO"],
-  ["UNILUS", "UNILUS"],
+  ["UNZAM", "UNZA Main Campus"],
+  ["CUZM", "Cavendish Main Campus"],
+  ["CUZMED", "Cavendish Medical Campus"],
+  ["UNILUSM", "UNILUS Main Campus"],
+  ["CHRESO", "Chreso University"],
 ];
 
 const UNIVERSITY_CRESTS = {
   UNZAM: "/static/assets/images/UNZA.png",
   UNZA: "/static/assets/images/UNZA.png",
+  UNZM: "/static/assets/images/UNZA.png",
+  CUZM: "/static/assets/images/CUZ.jpg",
+  CUZMED: "/static/assets/images/CUZ.jpg",
   CUZ: "/static/assets/images/CUZ.jpg",
-  CHRESO: "/static/assets/images/CHRESO.png",
+  UNILUSM: "/static/assets/images/UNILUS.jpg",
   UNILUS: "/static/assets/images/UNILUS.jpg",
+  CHRESO: "/static/assets/images/CHRESO.png",
 };
 
 const CAMPUS_META = {
-  UNZAM: { short: "UNZA", sub: "Main Campus", full: "UNZA Main Campus" },
-  UNZA: { short: "UNZA", sub: "Main Campus", full: "UNZA Main Campus" },
-  CUZ: { short: "CUZ", sub: "Main Campus", full: "Cavendish Main Campus" },
-  UNILUS: { short: "UNILUS", sub: "Main Campus", full: "UNILUS Main Campus" },
+  UNZAM: { short: "UNZAM", sub: "Main Campus", full: "UNZA Main Campus" },
+  UNZA: { short: "UNZAM", sub: "Main Campus", full: "UNZA Main Campus" },
+  UNZM: { short: "UNZAM", sub: "Main Campus", full: "UNZA Main Campus" },
+  CUZM: { short: "CUZM", sub: "Main Campus", full: "Cavendish Main Campus" },
+  CUZ: { short: "CUZM", sub: "Main Campus", full: "Cavendish Main Campus" },
+  CUZMED: { short: "CUZMED", sub: "Medical Campus", full: "Cavendish Medical Campus" },
+  UNILUSM: { short: "UNILUSM", sub: "Main Campus", full: "UNILUS Main Campus" },
+  UNILUS: { short: "UNILUSM", sub: "Main Campus", full: "UNILUS Main Campus" },
   CHRESO: { short: "CHRESO", sub: "Lusaka", full: "Chreso University" },
 };
+
+function normalizeCampusCode(code) {
+  const key = String(code || "").trim().toUpperCase();
+  if (key === "CUZ") return "CUZM";
+  if (key === "UNILUS") return "UNILUSM";
+  if (key === "UNZA" || key === "UNZM") return "UNZAM";
+  return key;
+}
 
 const FILTER_CHIPS = [
   { key: "all", label: "All" },
@@ -86,13 +109,67 @@ const ROOM_SLUG_LABELS = {
   apartment: "Apartment",
 };
 
+function registerDynamicCampusList(rows) {
+  if (!Array.isArray(rows) || !rows.length) return false;
+  let changed = false;
+  const clusterGroups = {};
+  for (const row of rows) {
+    const code = normalizeCampusCode(row.code);
+    if (!code) continue;
+    const clusterKey = String(row.cluster || code).trim().toLowerCase();
+    clusterGroups[clusterKey] = clusterGroups[clusterKey] || [];
+    if (!clusterGroups[clusterKey].includes(code)) clusterGroups[clusterKey].push(code);
+
+    const existingIdx = campuses.findIndex(([c]) => c === code);
+    const fullName = row.name || code;
+    if (existingIdx === -1) {
+      campuses.push([code, fullName]);
+      changed = true;
+    } else if (campuses[existingIdx][1] !== fullName) {
+      campuses[existingIdx][1] = fullName;
+      changed = true;
+    }
+    CAMPUS_META[code] = {
+      short: row.short || code,
+      sub: row.sub || row.city || "Campus",
+      full: fullName,
+    };
+    UNIVERSITY_CRESTS[code] = row.crest || UNIVERSITY_CRESTS[code] || "/static/assets/images/UNZA.png";
+  }
+  for (const members of Object.values(clusterGroups)) {
+    if (members.length > 1) {
+      for (const code of members) STORE_CLUSTERS[code] = members;
+    } else if (members.length === 1 && !STORE_CLUSTERS[members[0]]) {
+      STORE_CLUSTERS[members[0]] = members;
+    }
+  }
+  return changed;
+}
+
+async function loadDynamicCampuses() {
+  try {
+    const res = await apiFetch("/campuses/");
+    if (!res.ok) return;
+    const body = await res.json().catch(() => ({}));
+    if (registerDynamicCampusList(body.data) && !document.body.classList.contains("campus-drawer-open") && !document.body.classList.contains("drawer-open")) {
+      renderStudentShell();
+      if (["home", "available", "pinned"].includes(state.tab)) {
+        renderListingsView();
+        renderListingCards();
+      }
+    }
+  } catch (_) {
+    /* Built-in campuses stay active offline */
+  }
+}
+
 function universityMeta(code) {
-  const key = String(code || "").toUpperCase();
+  const key = normalizeCampusCode(code);
   return CAMPUS_META[key] || { short: key || "KLENO", sub: "Campus", full: key || "Campus" };
 }
 
 function universityCrest(code) {
-  return UNIVERSITY_CRESTS[String(code || "").toUpperCase()] || "/static/assets/images/UNZA.png";
+  return UNIVERSITY_CRESTS[normalizeCampusCode(code)] || "/static/assets/images/UNZA.png";
 }
 
 function resolveHouseCommute(house, uniCode) {
@@ -106,10 +183,15 @@ function resolveHouseCommute(house, uniCode) {
   }
   const commute = house.commute;
   if (!commute || typeof commute !== "object") return null;
-  let key = String(uniCode || "").toUpperCase();
-  if (key === "UNZA") key = "UNZAM";
-  if (key && commute[key] && typeof commute[key] === "object") {
-    return commute[key];
+  const normalized = normalizeCampusCode(uniCode);
+  const candidates = [normalized];
+  if (normalized === "CUZM") candidates.push("CUZ");
+  if (normalized === "UNILUSM") candidates.push("UNILUS");
+  if (normalized === "UNZAM") candidates.push("UNZA");
+  for (const key of candidates) {
+    if (key && commute[key] && typeof commute[key] === "object") {
+      return commute[key];
+    }
   }
   const entries = Object.entries(commute).filter(([k, v]) => !k.startsWith("_") && v && typeof v === "object");
   if (!entries.length) return null;
@@ -190,8 +272,7 @@ const state = {
   hasMore: true,
   filter: "all",
   quickFilter: "none",
-  campusPickerOpen: false,
-  university: session.university || "CUZ",
+  university: normalizeCampusCode(session.university || "UNZAM"),
   query: "",
   houses: [],
   notifications: [],
@@ -214,6 +295,19 @@ function toast(message) {
 
 function closeDrawer() {
   document.body.classList.remove("drawer-open");
+}
+
+function openCampusDrawer() {
+  document.body.classList.remove("drawer-open");
+  document.body.classList.add("campus-drawer-open");
+}
+
+function closeCampusDrawer() {
+  document.body.classList.remove("campus-drawer-open");
+}
+
+function closeAllDrawers() {
+  document.body.classList.remove("drawer-open", "campus-drawer-open");
 }
 
 function safeImageUrl(value) {
@@ -447,7 +541,10 @@ function getTopbarTitle() {
 function renderStudentShell() {
   const firstName = localStorage.getItem("first_name") || "Student";
   const isProxy = state.tab === "proxy";
-  const activeUni = state.university || session.university || "UNZAM";
+  const activeUni = normalizeCampusCode(state.university || session.university || "UNZAM");
+  const homeUni = normalizeCampusCode(session.university || "");
+  const activeMeta = universityMeta(activeUni);
+  const homeMeta = universityMeta(homeUni);
   document.title = `${getTopbarTitle()} | KLENO`;
 
   root.innerHTML = `
@@ -457,7 +554,7 @@ function renderStudentShell() {
         <div class="drawer-avatar" aria-hidden="true">${navIcon("user")}</div>
         <div class="drawer-user-meta">
           <h2 class="drawer-user-name">${escapeHtml(firstName)}</h2>
-          <div class="drawer-user-sub">Student Account · ${escapeHtml(session.university || "KLENO")}</div>
+          <div class="drawer-user-sub">Student Account · ${escapeHtml(homeUni || "KLENO")}</div>
         </div>
       </div>
 
@@ -506,6 +603,49 @@ function renderStudentShell() {
           <span class="nav-icon">${navIcon("logout")}</span>
           <span>Logout</span>
         </button>
+      </div>
+    </aside>
+
+    <aside class="drawer campus-drawer" id="campusDrawer" aria-label="Switch Campus">
+      <div class="drawer-head campus-drawer-head">
+        <div class="campus-drawer-head-crest" aria-hidden="true">
+          <img src="${universityCrest(activeUni)}" alt="${escapeHtml(activeUni)}" width="34" height="34" decoding="async">
+        </div>
+        <div class="drawer-user-meta" style="flex:1;">
+          <h2 class="drawer-user-name">Switch Campus</h2>
+          <div class="drawer-user-sub">Viewing · ${escapeHtml(activeMeta.full)}</div>
+        </div>
+        <button type="button" class="drawer-close-btn" id="closeCampusDrawerBtn" aria-label="Close campus menu">✕</button>
+      </div>
+
+      <nav class="drawer-nav" aria-label="Universities and Campuses">
+        ${campuses
+          .map(([code, fullName]) => {
+            const meta = universityMeta(code);
+            const isSelected = activeUni === code;
+            const isHome = homeUni && homeUni === code;
+            return `
+              <button type="button" class="drawer-link campus-drawer-item ${isSelected ? "active" : ""}" data-campus-code="${escapeHtml(code)}">
+                <img class="campus-drawer-crest" src="${universityCrest(code)}" alt="${escapeHtml(fullName)}" width="36" height="36" decoding="async">
+                <span class="campus-drawer-meta">
+                  <strong>${escapeHtml(fullName)}</strong>
+                  <span>${escapeHtml(code)} · ${escapeHtml(meta.sub)}${isHome ? " · Your campus" : ""}</span>
+                </span>
+                ${isSelected ? `<span class="campus-drawer-check" aria-hidden="true">✓</span>` : ""}
+              </button>`;
+          })
+          .join("")}
+      </nav>
+
+      <div class="drawer-footer">
+        ${
+          homeUni && activeUni !== homeUni
+            ? `<button type="button" class="drawer-link" id="resetMyCampusBtn">
+                <span class="nav-icon">${navIcon("home")}</span>
+                <span>Back to My Campus (${escapeHtml(homeMeta.short)})</span>
+              </button>`
+            : `<div class="campus-drawer-footnote">Showing your registered campus</div>`
+        }
       </div>
     </aside>
 
@@ -576,14 +716,17 @@ function renderStudentShell() {
   `;
 
   document.getElementById("menuButton").addEventListener("click", () => {
+    closeCampusDrawer();
     document.body.classList.add("drawer-open");
   });
-  document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
+  document.getElementById("drawerBackdrop").addEventListener("click", closeAllDrawers);
+  document.getElementById("closeCampusDrawerBtn")?.addEventListener("click", closeCampusDrawer);
   document.getElementById("drawerHomeGuideBtn")?.addEventListener("click", () => {
-    closeDrawer();
+    closeAllDrawers();
     openHomeGuide(0);
   });
   document.getElementById("openHomeGuideBtn")?.addEventListener("click", () => {
+    closeAllDrawers();
     openHomeGuide(0);
   });
   document.getElementById("topNotifBtn")?.addEventListener("click", () => {
@@ -591,7 +734,7 @@ function renderStudentShell() {
   });
   bindHomeGuideControls();
   document.getElementById("customerSupportBtn").addEventListener("click", () => {
-    closeDrawer();
+    closeAllDrawers();
     toast("KLENO Support: Reach us via your landlord/campus helpdesk or support@kleno.app");
   });
   document.getElementById("logoutButton").addEventListener("click", () => {
@@ -600,18 +743,31 @@ function renderStudentShell() {
     window.location.href = "/login.html";
   });
 
-  document.getElementById("topUniBtn").addEventListener("click", () => {
+  function selectCampus(code) {
+    const nextUni = normalizeCampusCode(code);
+    if (!nextUni) return;
+    closeCampusDrawer();
+    state.university = nextUni;
     if (!["home", "available"].includes(state.tab)) {
-      state.campusPickerOpen = true;
-      switchTab("home");
-      return;
+      state.tab = "home";
+      localStorage.setItem("last_student_page", "home");
     }
-    state.campusPickerOpen = !state.campusPickerOpen;
-    const picker = document.getElementById("campusPickerDrawer");
-    if (picker) {
-      picker.hidden = !state.campusPickerOpen;
-      if (state.campusPickerOpen) document.getElementById("campusSelect")?.focus();
-    }
+    state.requestId += 1;
+    state.loading = false;
+    state.page = 1;
+    state.houses = [];
+    state.hasMore = true;
+    renderStudentShell();
+    renderListingsView();
+    loadListings(true);
+  }
+
+  document.getElementById("topUniBtn").addEventListener("click", openCampusDrawer);
+  root.querySelectorAll("[data-campus-code]").forEach((btn) => {
+    btn.addEventListener("click", () => selectCampus(btn.dataset.campusCode));
+  });
+  document.getElementById("resetMyCampusBtn")?.addEventListener("click", () => {
+    if (homeUni) selectCampus(homeUni);
   });
 
   root.querySelectorAll("[data-tab]").forEach((button) => {
@@ -622,7 +778,7 @@ function renderStudentShell() {
 }
 
 function switchTab(tab) {
-  closeDrawer();
+  closeAllDrawers();
   window.onscroll = null;
   state.tab = tab;
   if (tab === "events") state.eventView = "categories";
@@ -678,27 +834,11 @@ function renderListingsView() {
         <input id="houseSearch" type="search" value="${escapeHtml(state.query)}" placeholder="Search boarding houses near campus..." autocomplete="off">
         ${
           state.tab !== "pinned"
-            ? `<button type="button" class="search-sliders-btn" id="toggleCampusBtn" aria-label="Filter by university">${navIcon("sliders")}</button>`
+            ? `<button type="button" class="search-sliders-btn" id="toggleCampusBtn" aria-label="Switch university campus">${navIcon("sliders")}</button>`
             : ""
         }
       </label>
     </div>
-
-    ${
-      state.tab !== "pinned"
-        ? `<div class="campus-picker-drawer" id="campusPickerDrawer" ${state.campusPickerOpen ? "" : "hidden"}>
-            <span class="campus-picker-label">Campus listings:</span>
-            <select class="select-control" id="campusSelect" aria-label="Select university">
-              ${campuses
-                .map(
-                  ([code, label]) =>
-                    `<option value="${escapeHtml(code)}" ${code === state.university ? "selected" : ""}>${escapeHtml(label)}</option>`
-                )
-                .join("")}
-            </select>
-          </div>`
-        : ""
-    }
 
     <div class="filters-row">
       <div class="filters">
@@ -727,24 +867,7 @@ function renderListingsView() {
 
   document.getElementById("toggleCampusBtn")?.addEventListener("click", (e) => {
     e.preventDefault();
-    state.campusPickerOpen = !state.campusPickerOpen;
-    const picker = document.getElementById("campusPickerDrawer");
-    if (picker) {
-      picker.hidden = !state.campusPickerOpen;
-      if (state.campusPickerOpen) document.getElementById("campusSelect")?.focus();
-    }
-  });
-
-  document.getElementById("campusSelect")?.addEventListener("change", (event) => {
-    state.university = event.target.value;
-    state.requestId += 1;
-    state.loading = false;
-    state.page = 1;
-    state.houses = [];
-    state.hasMore = true;
-    renderStudentShell();
-    renderListingsView();
-    loadListings(true);
+    openCampusDrawer();
   });
 
   document.getElementById("houseSearch").addEventListener("input", (event) => {
@@ -1245,6 +1368,12 @@ function bindHomeGuideControls() {
   if (!homeGuideKeyListenerBound) {
     homeGuideKeyListenerBound = true;
     document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        if (document.body.classList.contains("drawer-open") || document.body.classList.contains("campus-drawer-open")) {
+          closeAllDrawers();
+          return;
+        }
+      }
       if (!homeGuideOpen) return;
       if (event.key === "Escape") {
         closeHomeGuide();
@@ -2175,7 +2304,7 @@ function renderAdminDashboard() {
 
   document.getElementById("adminEventsBtn").addEventListener("click", () => {
     openAdminFormModal("Create Event", [
-      { id: "uni", label: "University (CUZ, UNZAM, CHRESO, UNILUS)", value: "CUZ" },
+      { id: "uni", label: "University (UNZAM, CUZM, CUZMED, CHRESO, UNILUSM)", value: "UNZAM" },
       { id: "title", label: "Event Title" },
       { id: "date", label: "Date (YYYY-MM-DD)" },
       { id: "time", label: "Time (HH:MM)" },
@@ -2199,7 +2328,7 @@ function renderAdminDashboard() {
 
   document.getElementById("adminNotifyBtn").addEventListener("click", () => {
     openAdminFormModal("Send Notification", [
-      { id: "uni", label: "University (CUZ, UNZAM, CHRESO, UNILUS)", value: "CUZ" },
+      { id: "uni", label: "University (UNZAM, CUZM, CUZMED, CHRESO, UNILUSM)", value: "UNZAM" },
       { id: "category", label: "Category (university, party, boardinghouse)", value: "university" },
       { id: "title", label: "Notification Title" },
       { id: "body", label: "Notification Message" },
@@ -2223,7 +2352,7 @@ function renderAdminDashboard() {
 
   document.getElementById("adminAssignBtn").addEventListener("click", () => {
     openAdminFormModal("Assign Boarding House", [
-      { id: "uni", label: "University", value: "CUZ" },
+      { id: "uni", label: "University", value: "UNZAM" },
       { id: "name", label: "Boarding House Name" },
       { id: "location", label: "Region / Location" },
       { id: "amenities", label: "Amenities (comma separated)" },
@@ -2334,6 +2463,7 @@ if (session.role === "admin" || session.role === "landlord") {
 } else {
   renderStudentShell();
   renderCurrentView();
+  loadDynamicCampuses();
   prewarmGpsCache();
   pollNotifications(true);
   window.setInterval(() => pollNotifications(false), 12000);

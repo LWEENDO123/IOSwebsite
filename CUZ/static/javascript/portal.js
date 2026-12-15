@@ -1,13 +1,14 @@
 import { requestCurrentPosition } from "./api.js?v=20261204-1";
 
-const CAMPUSES = [
-  { code: "UNZAM", label: "UNZAM (UNZA)" },
-  { code: "CUZ", label: "CUZ (Cavendish)" },
-  { code: "CHRESO", label: "CHRESO" },
-  { code: "UNILUS", label: "UNILUS" },
+const DEFAULT_CAMPUSES = [
+  { code: "UNZAM", name: "UNZA Main Campus", label: "UNZAM (UNZA Main)", cluster: "kalingalinga", builtin: true },
+  { code: "CUZM", name: "Cavendish Main Campus", label: "CUZM (Cavendish Main)", cluster: "cuzm", builtin: true },
+  { code: "CUZMED", name: "Cavendish Medical Campus", label: "CUZMED (Cavendish Medical)", cluster: "kalingalinga", builtin: true },
+  { code: "CHRESO", name: "Chreso University", label: "CHRESO (Chreso)", cluster: "kalingalinga", builtin: true },
+  { code: "UNILUSM", name: "UNILUS Main Campus", label: "UNILUSM (UNILUS Main)", cluster: "kalingalinga", builtin: true },
 ];
 
-const UNZA_CLUSTER = ["UNZAM", "CHRESO", "UNILUS"];
+const UNZA_CLUSTER = ["UNZAM", "CHRESO", "UNILUSM", "CUZMED"];
 
 const GALLERY_TAG_OPTIONS = [
   "Exterior",
@@ -100,15 +101,119 @@ export function renderRolePortal(session, helpers) {
   }
 
   const pState = {
-    tab: "listings", // "listings" | "tools"
+    tab: "listings", // "listings" | "records" | "tools"
+    campuses: DEFAULT_CAMPUSES.map((c) => ({ ...c })),
     listings: [],
     landlords: [],
+    records: [],
+    reminders: [],
+    recordsSummary: {
+      year: new Date().getFullYear(),
+      available_years: [new Date().getFullYear()],
+      total_students_year: 0,
+      active_students: 0,
+      moved_out_students: 0,
+      overdue_count: 0,
+      due_today_count: 0,
+      due_soon_count: 0,
+      total_collected_year: 0,
+      by_house: {},
+    },
+    recordsYear: new Date().getFullYear(),
+    recordsHouseFilter: "ALL",
+    recordsStatusFilter: "all",
+    recordsSearch: "",
+    recordsLoading: false,
+    recordsError: "",
+    expandedLedgers: {},
     linkedBanner: initialLinked,
     loading: false,
     error: "",
     search: "",
     campusFilter: "ALL",
   };
+
+  function campusLabel(item) {
+    if (!item) return "";
+    return item.label || (item.name && item.name !== item.code ? `${item.code} (${item.name})` : item.code);
+  }
+
+  function todayIsoLocal() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function addMonthsIso(dateStr, months) {
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ""))
+      ? new Date(`${dateStr}T00:00:00`)
+      : new Date();
+    const target = new Date(base.getTime());
+    target.setMonth(target.getMonth() + months);
+    const y = target.getFullYear();
+    const m = String(target.getMonth() + 1).padStart(2, "0");
+    const d = String(target.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function parseHouseRoomPrice(house, roomSlug) {
+    if (!house) return "";
+    const tier = ROOM_TIERS.find((t) => t.slug === roomSlug);
+    if (!tier) return "";
+    const raw = house[tier.priceKey];
+    if (raw === undefined || raw === null) return "";
+    const cleaned = String(raw).replace(/,/g, "").replace(/[^0-9.]/g, "");
+    return cleaned || "";
+  }
+
+  function formatMoneyZmw(val) {
+    const num = Number(val || 0);
+    return `ZMW ${Number.isFinite(num) ? num.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "0"}`;
+  }
+
+  async function fetchCampuses() {
+    try {
+      const res = await apiFetch("/campuses/");
+      if (!res.ok) return;
+      const body = await res.json().catch(() => ({}));
+      const rows = Array.isArray(body.data) ? body.data : [];
+      if (rows.length) {
+        pState.campuses = rows.map((c) => ({
+          ...c,
+          label: c.name && c.name !== c.code ? `${c.code} (${c.name})` : c.code,
+        }));
+        renderShell();
+      }
+    } catch (_) {
+      /* Fallback to built-in campuses list */
+    }
+  }
+
+  async function loadRecords(yearOverride) {
+    if (isAdmin) return;
+    const yr = yearOverride || pState.recordsYear || new Date().getFullYear();
+    pState.recordsLoading = true;
+    pState.recordsError = "";
+    if (pState.tab === "records") renderShell();
+    try {
+      const res = await apiFetch(`/landlord/records/?year=${encodeURIComponent(String(yr))}`);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.detail || `Server returned ${res.status}`);
+      pState.records = Array.isArray(body.data) ? body.data : [];
+      pState.reminders = Array.isArray(body.reminders) ? body.reminders : [];
+      if (body.summary && typeof body.summary === "object") {
+        pState.recordsSummary = body.summary;
+        if (body.summary.year) pState.recordsYear = body.summary.year;
+      }
+    } catch (err) {
+      pState.recordsError = err.message || "Failed to load student records.";
+    } finally {
+      pState.recordsLoading = false;
+      renderShell();
+    }
+  }
 
   function resolveGenderLabel(house) {
     if (house.gender_female && !house.gender_male && !house.gender_both) return "Female Only";
@@ -212,8 +317,8 @@ export function renderRolePortal(session, helpers) {
           isAdmin
             ? `<div class="filters portal-campus-chips">
                 <button type="button" class="filter-chip ${pState.campusFilter === "ALL" ? "active" : ""}" data-campus-filter="ALL">All Campuses</button>
-                ${CAMPUSES.map(
-                  (c) => `<button type="button" class="filter-chip ${pState.campusFilter === c.code ? "active" : ""}" data-campus-filter="${c.code}">${escapeHtml(c.code)}</button>`
+                ${pState.campuses.map(
+                  (c) => `<button type="button" class="filter-chip ${pState.campusFilter === c.code ? "active" : ""}" data-campus-filter="${escapeHtml(c.code)}">${escapeHtml(c.code)}</button>`
                 ).join("")}
               </div>`
             : ""
@@ -266,7 +371,7 @@ export function renderRolePortal(session, helpers) {
                             ${
                               isAdmin
                                 ? `<button type="button" class="portal-action-btn danger" data-del-id="${escapeHtml(house.id)}">Delete</button>`
-                                : ""
+                                : `<button type="button" class="portal-action-btn" data-house-students="${escapeHtml(house.id)}">Students</button>`
                             }
                           </div>
                         </article>`;
@@ -277,15 +382,200 @@ export function renderRolePortal(session, helpers) {
     `;
   }
 
+  function renderRecordsTab() {
+    const s = pState.recordsSummary || {};
+    const years = Array.isArray(s.available_years) && s.available_years.length
+      ? s.available_years
+      : [pState.recordsYear];
+
+    const filtered = pState.records.filter((r) => {
+      if (pState.recordsHouseFilter !== "ALL" && r.boardinghouse_id !== pState.recordsHouseFilter) return false;
+      if (pState.recordsStatusFilter === "active" && r.status !== "active") return false;
+      if (pState.recordsStatusFilter === "moved_out" && r.status !== "moved_out") return false;
+      if (pState.recordsStatusFilter === "due" && !(r.status === "active" && ["overdue", "due_today", "due_soon"].includes(r.due_status))) {
+        return false;
+      }
+      if (pState.recordsSearch) {
+        const hay = `${r.student_name || ""} ${r.student_phone || ""} ${r.room_label || ""} ${r.room_number || ""} ${r.boardinghouse_name || ""}`.toLowerCase();
+        if (!hay.includes(pState.recordsSearch)) return false;
+      }
+      return true;
+    });
+
+    const remindersHtml = pState.reminders.length
+      ? `<section class="reminders-strip" aria-label="Rent Reminders">
+          <div class="reminders-strip-head">
+            <strong>🔔 Rent Reminders (${pState.reminders.length})</strong>
+            <span>Tenants whose rent due date has arrived or is coming up</span>
+          </div>
+          <div class="reminders-list">
+            ${pState.reminders.map((r) => {
+              const urgencyText =
+                r.due_status === "overdue"
+                  ? `Overdue by ${Math.abs(r.days_until_due)}d`
+                  : r.due_status === "due_today"
+                    ? "Due Today"
+                    : `Due in ${r.days_until_due}d`;
+              return `
+                <div class="reminder-alert-item ${r.due_status}">
+                  <div class="reminder-alert-copy">
+                    <strong>${escapeHtml(r.student_name)} · ${escapeHtml(urgencyText)}</strong>
+                    <span>${escapeHtml(r.boardinghouse_name)} (${escapeHtml(r.room_label)}${r.room_number ? ` · Rm ${escapeHtml(r.room_number)}` : ""}) · ${formatMoneyZmw(r.monthly_price)} · Due ${escapeHtml(r.due_date)}</span>
+                  </div>
+                  <button type="button" class="portal-action-btn primary" data-pay-record="${escapeHtml(r.id)}">Log Paid</button>
+                </div>`;
+            }).join("")}
+          </div>
+        </section>`
+      : "";
+
+    const dueTotal = Number(s.overdue_count || 0) + Number(s.due_today_count || 0) + Number(s.due_soon_count || 0);
+
+    function dueBadgeHtml(r) {
+      if (r.status === "moved_out") return `<span class="tenant-status-pill moved-out">Moved Out</span>`;
+      if (r.due_status === "overdue") return `<span class="tenant-status-pill overdue">Overdue ${Math.abs(r.days_until_due)}d</span>`;
+      if (r.due_status === "due_today") return `<span class="tenant-status-pill due-today">Due Today</span>`;
+      if (r.due_status === "due_soon") return `<span class="tenant-status-pill due-soon">Due in ${r.days_until_due}d</span>`;
+      return `<span class="tenant-status-pill paid">Active · ${r.days_until_due ?? "—"}d left</span>`;
+    }
+
+    return `
+      ${remindersHtml}
+      <section class="portal-hero">
+        <div>
+          <h2>Student Records &amp; Rent Log</h2>
+          <p>Keep track of tenants, room prices, rent expiry dates &amp; yearly totals</p>
+        </div>
+        <div class="records-hero-actions">
+          <select class="select-control" id="recordsYearSelect" aria-label="Filter summary by year">
+            ${years.map((y) => `<option value="${y}" ${Number(y) === Number(pState.recordsYear) ? "selected" : ""}>Year: ${y}</option>`).join("")}
+          </select>
+          <button type="button" class="primary-button portal-add-btn" id="addStudentRecordBtn">+ Add Student</button>
+        </div>
+      </section>
+
+      <div class="records-kpi-grid">
+        <div class="records-kpi-card">
+          <span>Students (${escapeHtml(String(pState.recordsYear))})</span>
+          <strong>${escapeHtml(String(s.total_students_year ?? 0))}</strong>
+          <small>Total recorded for the year</small>
+        </div>
+        <div class="records-kpi-card">
+          <span>Currently Active</span>
+          <strong>${escapeHtml(String(s.active_students ?? 0))}</strong>
+          <small>${escapeHtml(String(s.moved_out_students ?? 0))} moved out</small>
+        </div>
+        <div class="records-kpi-card ${dueTotal > 0 ? "warn" : ""}">
+          <span>Due / Upcoming</span>
+          <strong>${dueTotal}</strong>
+          <small>${Number(s.overdue_count || 0)} overdue · ${Number(s.due_today_count || 0)} today</small>
+        </div>
+        <div class="records-kpi-card accent">
+          <span>Recorded Rent (${escapeHtml(String(pState.recordsYear))})</span>
+          <strong>${formatMoneyZmw(s.total_collected_year || 0)}</strong>
+          <small>Logged manual rent records</small>
+        </div>
+      </div>
+
+      <div class="portal-filter-bar records-filter-bar">
+        <div class="wizard-two-col">
+          <label class="search-box">
+            <input id="recordsSearchInput" type="search" value="${escapeHtml(pState.recordsSearch)}" placeholder="Search student name, phone or room..." autocomplete="off">
+          </label>
+          <select class="select-control" id="recordsHouseFilter" aria-label="Filter by boarding house">
+            <option value="ALL" ${pState.recordsHouseFilter === "ALL" ? "selected" : ""}>All My Boarding Houses</option>
+            ${pState.listings.map((h) => `<option value="${escapeHtml(h.id)}" ${pState.recordsHouseFilter === h.id ? "selected" : ""}>${escapeHtml(h.name || h.id)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="filters portal-campus-chips">
+          ${[
+            ["all", "All Records"],
+            ["active", "Active"],
+            ["due", "Due / Overdue"],
+            ["moved_out", "Moved Out"],
+          ].map(([k, lbl]) => `<button type="button" class="filter-chip ${pState.recordsStatusFilter === k ? "active" : ""}" data-rec-status="${k}">${lbl}</button>`).join("")}
+        </div>
+      </div>
+
+      ${
+        pState.recordsLoading
+          ? `<div class="state-panel"><div><strong>Loading student records…</strong>Syncing with KLENO.</div></div>`
+          : pState.recordsError
+            ? `<div class="state-panel"><div><strong>Could not load records</strong>${escapeHtml(pState.recordsError)}<br><button type="button" class="text-button" id="retryRecordsBtn">Try again</button></div></div>`
+            : !filtered.length
+              ? `<div class="state-panel"><div><strong>No student records match yet</strong>Tap “+ Add Student” to record who checked in, their room rate, and when rent expires.</div></div>`
+              : `<div class="tenant-card-grid">
+                  ${filtered.map((rec) => {
+                    const ledgerOpen = Boolean(pState.expandedLedgers[rec.id]);
+                    const payments = Array.isArray(rec.payments) ? rec.payments : [];
+                    return `
+                      <article class="tenant-card ${rec.due_status}">
+                        <div class="tenant-card-head">
+                          <div>
+                            <h3>${escapeHtml(rec.student_name)}</h3>
+                            <p class="tenant-sub">
+                              ${escapeHtml(rec.boardinghouse_name)} · <strong>${escapeHtml(rec.room_label)}</strong>${rec.room_number ? ` · Rm ${escapeHtml(rec.room_number)}` : ""}
+                            </p>
+                          </div>
+                          ${dueBadgeHtml(rec)}
+                        </div>
+
+                        <div class="tenant-meta-row">
+                          <span>💵 <strong>${formatMoneyZmw(rec.monthly_price)}</strong>/mo</span>
+                          <span>📅 Paid: ${escapeHtml(rec.paid_date || "—")} → Due: <strong>${escapeHtml(rec.due_date || "—")}</strong></span>
+                          ${rec.student_phone ? `<span>📞 <a href="tel:${escapeHtml(rec.student_phone)}">${escapeHtml(rec.student_phone)}</a></span>` : ""}
+                        </div>
+
+                        ${rec.notes ? `<p class="tenant-notes">${escapeHtml(rec.notes)}</p>` : ""}
+
+                        <div class="tenant-ledger-summary">
+                          <span>${rec.payment_count || 0} logged transaction(s) · Total: <strong>${formatMoneyZmw(rec.total_paid_all_time || 0)}</strong></span>
+                          ${payments.length ? `<button type="button" class="text-button" data-toggle-ledger="${escapeHtml(rec.id)}">${ledgerOpen ? "Hide History ▲" : "Payment History ▼"}</button>` : ""}
+                        </div>
+
+                        ${
+                          ledgerOpen && payments.length
+                            ? `<div class="tenant-ledger">
+                                ${payments.map((p) => `
+                                  <div class="tenant-ledger-row">
+                                    <span>${escapeHtml(p.paid_date)} → ${escapeHtml(p.next_due_date || "")}</span>
+                                    <span>${escapeHtml(p.note || "Rent payment")}</span>
+                                    <strong>${formatMoneyZmw(p.amount)}</strong>
+                                  </div>`).join("")}
+                              </div>`
+                            : ""
+                        }
+
+                        <div class="portal-card-actions">
+                          <button type="button" class="portal-action-btn primary" data-pay-record="${escapeHtml(rec.id)}">Record Payment</button>
+                          <button type="button" class="portal-action-btn" data-edit-record="${escapeHtml(rec.id)}">Edit</button>
+                          <button type="button" class="portal-action-btn" data-toggle-rec-status="${escapeHtml(rec.id)}">${rec.status === "moved_out" ? "Reactivate" : "Move Out"}</button>
+                          <button type="button" class="portal-action-btn danger" data-del-record="${escapeHtml(rec.id)}">Delete</button>
+                        </div>
+                      </article>`;
+                  }).join("")}
+                </div>`
+      }
+    `;
+  }
+
   function renderToolsTab() {
     return `
       <section class="portal-hero">
         <div>
           <h2>Admin Tools</h2>
-          <p>Campus announcements, events, commute cache &amp; logs</p>
+          <p>Campus registry, events, announcements, commute cache &amp; logs</p>
         </div>
       </section>
       <div class="portal-tools-list">
+        <button type="button" class="admin-card" id="adminCampusesBtn">
+          <span class="admin-card-icon">🏫</span>
+          <span class="admin-card-copy">
+            <strong>Manage Campuses &amp; Clusters</strong>
+            <span>Create new university campuses &amp; group nearby ones into clusters</span>
+          </span>
+          <span>›</span>
+        </button>
         <button type="button" class="admin-card" id="adminEventsBtn">
           <span class="admin-card-icon">📅</span>
           <span class="admin-card-copy">
@@ -324,6 +614,7 @@ export function renderRolePortal(session, helpers) {
 
   function renderShell() {
     document.title = `${isAdmin ? "Admin Portal" : "Landlord Portal"} | KLENO`;
+    const dueAlertCount = !isAdmin ? pState.reminders.length : 0;
     root.innerHTML = `
       <div class="app-shell portal-shell">
         <header class="topbar portal-topbar">
@@ -339,12 +630,23 @@ export function renderRolePortal(session, helpers) {
                   <button type="button" class="portal-tab-btn ${pState.tab === "listings" ? "active" : ""}" data-portal-tab="listings">Listings</button>
                   <button type="button" class="portal-tab-btn ${pState.tab === "tools" ? "active" : ""}" data-portal-tab="tools">Tools</button>
                 </div>`
-              : ""
+              : `<div class="portal-tabs">
+                  <button type="button" class="portal-tab-btn ${pState.tab === "listings" ? "active" : ""}" data-portal-tab="listings">My Houses</button>
+                  <button type="button" class="portal-tab-btn ${pState.tab === "records" ? "active" : ""}" data-portal-tab="records">
+                    Student Records${dueAlertCount > 0 ? `<span class="portal-tab-badge">${dueAlertCount}</span>` : ""}
+                  </button>
+                </div>`
           }
           <button type="button" class="topbar-pill" id="portalLogoutBtn">Sign Out</button>
         </header>
         <main class="content portal-content">
-          ${pState.tab === "tools" && isAdmin ? renderToolsTab() : renderListingsTab()}
+          ${
+            pState.tab === "tools" && isAdmin
+              ? renderToolsTab()
+              : pState.tab === "records" && !isAdmin
+                ? renderRecordsTab()
+                : renderListingsTab()
+          }
         </main>
       </div>
       <div class="toast" id="toast" role="status"></div>
@@ -368,7 +670,106 @@ export function renderRolePortal(session, helpers) {
     });
 
     bindListingControlsOnly();
+    bindRecordsControlsOnly();
     bindToolsEvents();
+  }
+
+  function bindRecordsControlsOnly() {
+    document.getElementById("addStudentRecordBtn")?.addEventListener("click", () => openRecordModal(null));
+    document.getElementById("retryRecordsBtn")?.addEventListener("click", () => loadRecords());
+
+    document.getElementById("recordsYearSelect")?.addEventListener("change", (e) => {
+      pState.recordsYear = Number(e.target.value) || new Date().getFullYear();
+      loadRecords(pState.recordsYear);
+    });
+
+    document.getElementById("recordsHouseFilter")?.addEventListener("change", (e) => {
+      pState.recordsHouseFilter = e.target.value;
+      renderShell();
+    });
+
+    document.getElementById("recordsSearchInput")?.addEventListener("input", (e) => {
+      pState.recordsSearch = e.target.value.trim().toLowerCase();
+      const caret = e.target.selectionStart ?? pState.recordsSearch.length;
+      const content = root.querySelector(".portal-content");
+      if (content) {
+        content.innerHTML = renderRecordsTab();
+        bindRecordsControlsOnly();
+        const input = document.getElementById("recordsSearchInput");
+        if (input) {
+          input.focus();
+          input.setSelectionRange(caret, caret);
+        }
+      }
+    });
+
+    root.querySelectorAll("[data-rec-status]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pState.recordsStatusFilter = btn.dataset.recStatus;
+        renderShell();
+      });
+    });
+
+    root.querySelectorAll("[data-toggle-ledger]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.toggleLedger;
+        pState.expandedLedgers[id] = !pState.expandedLedgers[id];
+        renderShell();
+      });
+    });
+
+    root.querySelectorAll("[data-pay-record]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rec = pState.records.find((r) => r.id === btn.dataset.payRecord)
+          || pState.reminders.find((r) => r.id === btn.dataset.payRecord);
+        if (rec) openPaymentModal(rec);
+      });
+    });
+
+    root.querySelectorAll("[data-edit-record]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rec = pState.records.find((r) => r.id === btn.dataset.editRecord);
+        if (rec) openRecordModal(rec);
+      });
+    });
+
+    root.querySelectorAll("[data-toggle-rec-status]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const rec = pState.records.find((r) => r.id === btn.dataset.toggleRecStatus);
+        if (!rec) return;
+        const nextStatus = rec.status === "moved_out" ? "active" : "moved_out";
+        try {
+          const res = await apiFetch(`/landlord/records/${encodeURIComponent(rec.id)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: nextStatus }),
+          });
+          if (!res.ok) throw new Error("Could not update status");
+          toast(nextStatus === "moved_out" ? `${rec.student_name} marked as Moved Out.` : `${rec.student_name} reactivated.`);
+          await loadRecords(pState.recordsYear);
+        } catch (err) {
+          toast(err.message || "Update failed.");
+        }
+      });
+    });
+
+    root.querySelectorAll("[data-del-record]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const rec = pState.records.find((r) => r.id === btn.dataset.delRecord);
+        if (!rec) return;
+        if (!window.confirm(`Delete student record for "${rec.student_name}"?`)) return;
+        try {
+          const res = await apiFetch(`/landlord/records/${encodeURIComponent(rec.id)}`, {
+            method: "DELETE",
+          });
+          if (!res.ok) throw new Error("Delete failed");
+          toast(`Deleted record for ${rec.student_name}.`);
+          await loadRecords(pState.recordsYear);
+        } catch (err) {
+          toast(err.message || "Could not delete record.");
+        }
+      });
+    });
   }
 
   function bindListingControlsOnly() {
@@ -436,9 +837,406 @@ export function renderRolePortal(session, helpers) {
         }
       });
     });
+
+    root.querySelectorAll("[data-house-students]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pState.recordsHouseFilter = btn.dataset.houseStudents || "ALL";
+        pState.tab = "records";
+        renderShell();
+      });
+    });
+  }
+
+  function openCampusesManagerModal() {
+    const modal = document.createElement("div");
+    modal.className = "modal-backdrop";
+
+    function renderModal() {
+      modal.innerHTML = `
+        <div class="modal-card modal-card-wide">
+          <div class="modal-header">
+            <div>
+              <h3>Manage Campuses &amp; Clusters</h3>
+              <p class="modal-sub">Add new university campuses (e.g. UNILUSC) — students can browse and sign up under them immediately.</p>
+            </div>
+            <button type="button" class="icon-button" id="closeCampusesModal">✕</button>
+          </div>
+
+          <form id="createCampusForm" class="inline-campus-box" style="margin-bottom:14px;">
+            <div class="wizard-two-col">
+              <div class="form-field">
+                <label for="cmCode">Campus Code *</label>
+                <input id="cmCode" placeholder="e.g. UNILUSC" required>
+              </div>
+              <div class="form-field">
+                <label for="cmName">Campus Name *</label>
+                <input id="cmName" placeholder="e.g. UNILUS Chongwe Campus" required>
+              </div>
+            </div>
+            <div class="wizard-two-col">
+              <div class="form-field">
+                <label for="cmCity">City / Town</label>
+                <input id="cmCity" value="Lusaka" placeholder="e.g. Chongwe">
+              </div>
+              <div class="form-field">
+                <label for="cmCluster">Cluster Group (optional)</label>
+                <input id="cmCluster" placeholder="Leave blank for own cluster">
+              </div>
+            </div>
+            <button type="submit" class="primary-button">+ Save Campus to Database</button>
+          </form>
+
+          <div class="campus-manage-list">
+            ${pState.campuses.map((c) => `
+              <div class="campus-manage-row">
+                <div>
+                  <strong>${escapeHtml(c.code)} — ${escapeHtml(c.name || c.code)}</strong>
+                  <small>${escapeHtml(c.city || c.sub || "Lusaka")} · Cluster: <code>${escapeHtml(c.cluster || c.code.toLowerCase())}</code></small>
+                </div>
+                ${
+                  c.builtin
+                    ? `<span class="portal-uni-badge">Built-in</span>`
+                    : `<button type="button" class="portal-action-btn danger" data-del-campus="${escapeHtml(c.code)}">Delete</button>`
+                }
+              </div>`).join("")}
+          </div>
+        </div>
+      `;
+
+      modal.querySelector("#closeCampusesModal").addEventListener("click", () => modal.remove());
+      modal.querySelector("#createCampusForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const code = modal.querySelector("#cmCode").value.trim().toUpperCase();
+        const name = modal.querySelector("#cmName").value.trim();
+        const city = modal.querySelector("#cmCity").value.trim() || "Lusaka";
+        const cluster = modal.querySelector("#cmCluster").value.trim().toLowerCase();
+        try {
+          const res = await apiFetch("/campuses/admin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code, name, city, sub: city, cluster: cluster || code.toLowerCase() }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(body.detail || "Could not create campus");
+          await fetchCampuses();
+          toast(`Campus ${body.campus?.code || code} created!`);
+          renderModal();
+        } catch (err) {
+          toast(err.message || "Failed to save campus.");
+        }
+      });
+
+      modal.querySelectorAll("[data-del-campus]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const code = btn.dataset.delCampus;
+          if (!window.confirm(`Remove custom campus ${code}?`)) return;
+          try {
+            const res = await apiFetch(`/campuses/admin/${encodeURIComponent(code)}`, { method: "DELETE" });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.detail || "Delete failed");
+            await fetchCampuses();
+            toast(`Removed ${code}`);
+            renderModal();
+          } catch (err) {
+            toast(err.message || "Failed to remove campus.");
+          }
+        });
+      });
+    }
+
+    document.body.appendChild(modal);
+    renderModal();
+  }
+
+  function openRecordModal(existing) {
+    if (!pState.listings.length) {
+      toast("Add a boarding house first before creating student records.");
+      return;
+    }
+    const isEdit = Boolean(existing);
+    const defaultHouseId = existing?.boardinghouse_id
+      || (pState.recordsHouseFilter !== "ALL" ? pState.recordsHouseFilter : pState.listings[0].id);
+    const defaultRoom = existing?.room_type || "shared_4";
+    const defaultHouse = pState.listings.find((h) => h.id === defaultHouseId) || pState.listings[0];
+    const autoInitialPrice = parseHouseRoomPrice(defaultHouse, defaultRoom);
+    const initialPrice = existing ? String(existing.monthly_price ?? "") : autoInitialPrice;
+    const initialPaidDate = existing?.paid_date || todayIsoLocal();
+    const initialDueDate = existing?.due_date || addMonthsIso(initialPaidDate, 1);
+
+    const modal = document.createElement("div");
+    modal.className = "modal-backdrop";
+    modal.innerHTML = `
+      <div class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <div>
+            <h3>${isEdit ? "Edit Student Record" : "Add Student Record"}</h3>
+            <p class="modal-sub">Track occupancy, configured room price, and rent expiry reminder</p>
+          </div>
+          <button type="button" class="icon-button" id="closeRecModal">✕</button>
+        </div>
+
+        <form id="recordModalForm" class="wizard-section-grid">
+          <div class="wizard-two-col">
+            <div class="form-field">
+              <label for="recHouse">Boarding House *</label>
+              <select id="recHouse" class="select-control" required>
+                ${pState.listings.map((h) => `<option value="${escapeHtml(h.id)}" ${h.id === defaultHouseId ? "selected" : ""}>${escapeHtml(h.name || h.id)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="recRoomType">Room Tier *</label>
+              <select id="recRoomType" class="select-control" required>
+                ${ROOM_TIERS.map((t) => `<option value="${escapeHtml(t.slug)}" ${t.slug === defaultRoom ? "selected" : ""}>${escapeHtml(t.label)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div class="wizard-two-col">
+            <div class="form-field">
+              <label for="recName">Student Full Name *</label>
+              <input id="recName" value="${escapeHtml(existing?.student_name || "")}" placeholder="e.g. James Banda" required>
+            </div>
+            <div class="form-field">
+              <label for="recPhone">Phone Number (optional)</label>
+              <input id="recPhone" value="${escapeHtml(existing?.student_phone || "")}" placeholder="e.g. 0977123456">
+            </div>
+          </div>
+
+          <div class="wizard-two-col">
+            <div class="form-field">
+              <label for="recPrice">Monthly Price (ZMW) *</label>
+              <input id="recPrice" type="number" min="0" step="any" value="${escapeHtml(initialPrice)}" placeholder="e.g. 1300" required>
+              <small id="recPriceHint" class="wizard-hint"></small>
+            </div>
+            <div class="form-field">
+              <label for="recRoomNum">Room / Bed Label (optional)</label>
+              <input id="recRoomNum" value="${escapeHtml(existing?.room_number || "")}" placeholder="e.g. Room 4B">
+            </div>
+          </div>
+
+          <div class="wizard-two-col">
+            <div class="form-field">
+              <label for="recPaidDate">Date Paid *</label>
+              <input id="recPaidDate" type="date" value="${escapeHtml(initialPaidDate)}" required>
+            </div>
+            <div class="form-field">
+              <label for="recDueDate">Rent Expiry / Due Date *</label>
+              <input id="recDueDate" type="date" value="${escapeHtml(initialDueDate)}" required>
+            </div>
+          </div>
+
+          <div class="duration-chip-row">
+            <span class="wizard-hint">Quick rent period:</span>
+            ${[1, 2, 3, 4, 6].map((m) => `<button type="button" class="toggle-pill" data-add-months="${m}">+${m} Month${m > 1 ? "s" : ""}</button>`).join("")}
+          </div>
+
+          <div class="wizard-two-col">
+            <div class="form-field">
+              <label for="recRemindDays">Remind Me</label>
+              <select id="recRemindDays" class="select-control">
+                ${[
+                  [0, "On the exact due date"],
+                  [3, "3 days before due date"],
+                  [5, "5 days before due date"],
+                  [7, "7 days before due date"],
+                ].map(([d, lbl]) => `<option value="${d}" ${Number(existing?.reminder_days_before ?? 3) === d ? "selected" : ""}>${lbl}</option>`).join("")}
+              </select>
+            </div>
+            ${
+              !isEdit
+                ? `<div class="form-field">
+                    <label for="recAmountPaid">Amount Paid Now (ZMW)</label>
+                    <input id="recAmountPaid" type="number" min="0" step="any" value="${escapeHtml(initialPrice)}" placeholder="Same as monthly rent">
+                  </div>`
+                : `<div class="form-field">
+                    <label for="recStatus">Tenancy Status</label>
+                    <select id="recStatus" class="select-control">
+                      <option value="active" ${existing?.status === "active" ? "selected" : ""}>Active</option>
+                      <option value="moved_out" ${existing?.status === "moved_out" ? "selected" : ""}>Moved Out</option>
+                    </select>
+                  </div>`
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="recNotes">Notes (optional)</label>
+            <input id="recNotes" value="${escapeHtml(existing?.notes || "")}" placeholder="e.g. Paid via mobile money, bed near window">
+          </div>
+
+          <div class="wizard-footer-actions">
+            <button type="button" class="portal-action-btn" id="cancelRecModal">Cancel</button>
+            <button type="submit" class="primary-button">${isEdit ? "Save Changes" : "Save Student Record"}</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+    const houseEl = modal.querySelector("#recHouse");
+    const roomEl = modal.querySelector("#recRoomType");
+    const priceEl = modal.querySelector("#recPrice");
+    const amtEl = modal.querySelector("#recAmountPaid");
+    const hintEl = modal.querySelector("#recPriceHint");
+    const paidEl = modal.querySelector("#recPaidDate");
+    const dueEl = modal.querySelector("#recDueDate");
+
+    function syncAutoPrice(forceFill) {
+      const h = pState.listings.find((item) => item.id === houseEl.value);
+      const tier = ROOM_TIERS.find((t) => t.slug === roomEl.value);
+      const configured = parseHouseRoomPrice(h, roomEl.value);
+      if (configured) {
+        if (forceFill || !priceEl.value) {
+          priceEl.value = configured;
+          if (amtEl && (forceFill || !amtEl.value)) amtEl.value = configured;
+        }
+        hintEl.textContent = `Auto-filled from ${h?.name || "house"}'s ${tier?.label || "room"} price (editable).`;
+      } else {
+        hintEl.textContent = `No saved price for ${tier?.label || "this room"} — enter rent price manually.`;
+      }
+    }
+
+    syncAutoPrice(!isEdit);
+    houseEl.addEventListener("change", () => syncAutoPrice(true));
+    roomEl.addEventListener("change", () => syncAutoPrice(true));
+
+    modal.querySelectorAll("[data-add-months]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        dueEl.value = addMonthsIso(paidEl.value || todayIsoLocal(), Number(btn.dataset.addMonths));
+      });
+    });
+
+    const close = () => modal.remove();
+    modal.querySelector("#closeRecModal").addEventListener("click", close);
+    modal.querySelector("#cancelRecModal").addEventListener("click", close);
+
+    modal.querySelector("#recordModalForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {
+        boardinghouse_id: houseEl.value,
+        room_type: roomEl.value,
+        student_name: modal.querySelector("#recName").value.trim(),
+        student_phone: modal.querySelector("#recPhone").value.trim(),
+        room_number: modal.querySelector("#recRoomNum").value.trim(),
+        monthly_price: Number(priceEl.value || 0),
+        paid_date: paidEl.value,
+        due_date: dueEl.value,
+        reminder_days_before: Number(modal.querySelector("#recRemindDays").value || 3),
+        notes: modal.querySelector("#recNotes").value.trim(),
+      };
+      if (!isEdit && amtEl) {
+        body.amount_paid = amtEl.value !== "" ? Number(amtEl.value) : body.monthly_price;
+      }
+      if (isEdit) {
+        body.status = modal.querySelector("#recStatus")?.value || existing.status || "active";
+      }
+
+      try {
+        const res = await apiFetch(
+          isEdit ? `/landlord/records/${encodeURIComponent(existing.id)}` : "/landlord/records/",
+          {
+            method: isEdit ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Could not save student record");
+        close();
+        toast(isEdit ? "Student record updated!" : "Student added to your records!");
+        await loadRecords(pState.recordsYear);
+      } catch (err) {
+        toast(err.message || "Failed to save record.");
+      }
+    });
+  }
+
+  function openPaymentModal(rec) {
+    const todayStr = todayIsoLocal();
+    const baseDue = rec.due_date && rec.due_date >= todayStr ? rec.due_date : todayStr;
+    const defaultNextDue = addMonthsIso(baseDue, 1);
+
+    const modal = document.createElement("div");
+    modal.className = "modal-backdrop";
+    modal.innerHTML = `
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h3>Log Rent Payment</h3>
+            <p class="modal-sub">${escapeHtml(rec.student_name)} · ${escapeHtml(rec.boardinghouse_name)} (${escapeHtml(rec.room_label)})</p>
+          </div>
+          <button type="button" class="icon-button" id="closePayModal">✕</button>
+        </div>
+        <form id="payModalForm" class="wizard-section-grid">
+          <div class="form-field">
+            <label for="payAmount">Amount Paid (ZMW) *</label>
+            <input id="payAmount" type="number" min="1" step="any" value="${escapeHtml(String(rec.monthly_price || rec.amount_paid || ""))}" required>
+          </div>
+          <div class="wizard-two-col">
+            <div class="form-field">
+              <label for="payDate">Paid Date *</label>
+              <input id="payDate" type="date" value="${escapeHtml(todayStr)}" required>
+            </div>
+            <div class="form-field">
+              <label for="payNextDue">Next Rent Expiry Date *</label>
+              <input id="payNextDue" type="date" value="${escapeHtml(defaultNextDue)}" required>
+            </div>
+          </div>
+          <div class="duration-chip-row">
+            <span class="wizard-hint">Extend:</span>
+            ${[1, 2, 3, 4].map((m) => `<button type="button" class="toggle-pill" data-pay-months="${m}">+${m} Month${m > 1 ? "s" : ""}</button>`).join("")}
+          </div>
+          <div class="form-field">
+            <label for="payNote">Note (optional)</label>
+            <input id="payNote" value="Rent renewal" placeholder="e.g. March rent cash / MoMo">
+          </div>
+          <div class="wizard-footer-actions">
+            <button type="button" class="portal-action-btn" id="cancelPayModal">Cancel</button>
+            <button type="submit" class="primary-button">Save Payment</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+    const close = () => modal.remove();
+    modal.querySelector("#closePayModal").addEventListener("click", close);
+    modal.querySelector("#cancelPayModal").addEventListener("click", close);
+    const payDateEl = modal.querySelector("#payDate");
+    const nextDueEl = modal.querySelector("#payNextDue");
+
+    modal.querySelectorAll("[data-pay-months]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        nextDueEl.value = addMonthsIso(payDateEl.value || todayStr, Number(btn.dataset.payMonths));
+      });
+    });
+
+    modal.querySelector("#payModalForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await apiFetch(`/landlord/records/${encodeURIComponent(rec.id)}/payment`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: Number(modal.querySelector("#payAmount").value || 0),
+            paid_date: payDateEl.value,
+            next_due_date: nextDueEl.value,
+            note: modal.querySelector("#payNote").value.trim(),
+          }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.detail || "Could not log payment");
+        close();
+        toast(`Payment recorded for ${rec.student_name}!`);
+        await loadRecords(pState.recordsYear);
+      } catch (err) {
+        toast(err.message || "Payment log failed.");
+      }
+    });
   }
 
   function bindToolsEvents() {
+    document.getElementById("adminCampusesBtn")?.addEventListener("click", openCampusesManagerModal);
+
     document.getElementById("adminLogsBtn")?.addEventListener("click", async () => {
       try {
         const res = await apiFetch("/users/admin/audit_logs");
@@ -464,7 +1262,7 @@ export function renderRolePortal(session, helpers) {
 
     document.getElementById("adminEventsBtn")?.addEventListener("click", () => {
       openAdminFormModal("Create Event", [
-        { id: "uni", label: "University (UNZAM, CUZ, CHRESO, UNILUS)", value: "UNZAM" },
+        { id: "uni", label: "University (UNZAM, CUZM, CUZMED, CHRESO, UNILUSM)", value: "UNZAM" },
         { id: "title", label: "Event Title" },
         { id: "date", label: "Date (YYYY-MM-DD)" },
         { id: "time", label: "Time (HH:MM)" },
@@ -488,7 +1286,7 @@ export function renderRolePortal(session, helpers) {
 
     document.getElementById("adminNotifyBtn")?.addEventListener("click", () => {
       openAdminFormModal("Send Notification", [
-        { id: "uni", label: "University (UNZAM, CUZ, CHRESO, UNILUS)", value: "UNZAM" },
+        { id: "uni", label: "University (UNZAM, CUZM, CUZMED, CHRESO, UNILUSM)", value: "UNZAM" },
         { id: "category", label: "Category (university, party, boardinghouse)", value: "university" },
         { id: "title", label: "Notification Title" },
         { id: "body", label: "Notification Message" },
@@ -955,14 +1753,50 @@ export function renderRolePortal(session, helpers) {
                     <div>
                       <button type="button" class="text-button" id="unzaClusterBtn">+ UNZA Cluster</button>
                       <button type="button" class="text-button" id="adminAutoClusterBtn">Auto-detect from GPS</button>
+                      <button type="button" class="text-button" id="toggleNewCampusBtn">${draft.showNewCampusBox ? "Close" : "+ New Campus"}</button>
                     </div>
                   </div>
                   <div class="chip-toggle-grid">
-                    ${CAMPUSES.map((c) => {
-                      const on = draft.universities.includes(c.code);
-                      return `<button type="button" class="toggle-pill ${on ? "active" : ""}" data-uni-chip="${c.code}">${on ? "✓ " : ""}${escapeHtml(c.label)}</button>`;
-                    }).join("")}
+                    ${(() => {
+                      const list = [...pState.campuses];
+                      for (const u of draft.universities) {
+                        if (!list.some((c) => c.code === u)) list.push({ code: u, name: u, label: u });
+                      }
+                      return list.map((c) => {
+                        const on = draft.universities.includes(c.code);
+                        return `<button type="button" class="toggle-pill ${on ? "active" : ""}" data-uni-chip="${escapeHtml(c.code)}">${on ? "✓ " : ""}${escapeHtml(campusLabel(c))}</button>`;
+                      }).join("");
+                    })()}
                   </div>
+                  ${
+                    draft.showNewCampusBox
+                      ? `<div class="inline-campus-box">
+                          <div class="wizard-two-col">
+                            <div class="form-field">
+                              <label for="newCampusCode">New Code *</label>
+                              <input id="newCampusCode" value="${escapeHtml(draft.newCampusCode || "")}" placeholder="e.g. UNILUSC">
+                            </div>
+                            <div class="form-field">
+                              <label for="newCampusName">Campus Name *</label>
+                              <input id="newCampusName" value="${escapeHtml(draft.newCampusName || "")}" placeholder="e.g. UNILUS Chongwe Campus">
+                            </div>
+                          </div>
+                          <div class="wizard-two-col">
+                            <div class="form-field">
+                              <label for="newCampusCity">City / Town</label>
+                              <input id="newCampusCity" value="${escapeHtml(draft.newCampusCity || "Chongwe")}" placeholder="Chongwe">
+                            </div>
+                            <div class="form-field">
+                              <label for="newCampusCluster">Cluster Group (optional)</label>
+                              <input id="newCampusCluster" value="${escapeHtml(draft.newCampusCluster || "")}" placeholder="e.g. chongwe or leave blank">
+                            </div>
+                          </div>
+                          <div class="slot-actions">
+                            <button type="button" class="primary-button" id="saveNewCampusBtn">Create Campus &amp; Select</button>
+                          </div>
+                        </div>`
+                      : ""
+                  }
                 </div>`
               : ""
           }
@@ -1377,6 +2211,43 @@ export function renderRolePortal(session, helpers) {
         }
         renderWizard();
       });
+      overlay.querySelector("#toggleNewCampusBtn")?.addEventListener("click", () => {
+        syncStepInputs();
+        draft.showNewCampusBox = !draft.showNewCampusBox;
+        renderWizard();
+      });
+      overlay.querySelector("#saveNewCampusBtn")?.addEventListener("click", async () => {
+        syncStepInputs();
+        const code = (overlay.querySelector("#newCampusCode")?.value || "").trim().toUpperCase();
+        const name = (overlay.querySelector("#newCampusName")?.value || "").trim();
+        const city = (overlay.querySelector("#newCampusCity")?.value || "").trim() || "Lusaka";
+        const cluster = (overlay.querySelector("#newCampusCluster")?.value || "").trim().toLowerCase();
+        if (!code || !name) {
+          toast("Enter both a campus code and campus name.");
+          return;
+        }
+        try {
+          const res = await apiFetch("/campuses/admin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code, name, city, sub: city, cluster: cluster || code.toLowerCase() }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(body.detail || "Failed to create campus");
+          const createdCode = body.campus?.code || code;
+          await fetchCampuses();
+          if (!draft.universities.includes(createdCode)) draft.universities.push(createdCode);
+          draft.showNewCampusBox = false;
+          draft.newCampusCode = "";
+          draft.newCampusName = "";
+          draft.newCampusCity = "";
+          draft.newCampusCluster = "";
+          toast(`Campus ${createdCode} created and selected!`);
+          renderWizard();
+        } catch (err) {
+          toast(err.message || "Could not create campus.");
+        }
+      });
       overlay.querySelectorAll("[data-uni-chip]").forEach((btn) => {
         btn.addEventListener("click", () => {
           syncStepInputs();
@@ -1631,6 +2502,8 @@ export function renderRolePortal(session, helpers) {
     renderWizard();
   }
 
+  fetchCampuses();
   fetchLandlords();
   loadListings();
+  if (!isAdmin) loadRecords();
 }

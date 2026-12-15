@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0AA0DF">
   <title>Choose Your University | KLENO</title>
-  <link rel="stylesheet" href="/static/css/app.css?v=20261204-1">
+  <link rel="stylesheet" href="/static/css/app.css?v=20261215-3">
 </head>
 <body>
   <div class="uni-page-shell">
@@ -48,16 +48,25 @@
       <div class="uni-title-bar">UNIVERSITY</div>
 
       <div class="uni-grid" id="uniGrid">
-        <button type="button" class="uni-card" data-uni="CUZ" data-search="cavendish university cuz lusaka">
+        <button type="button" class="uni-card" data-uni="CUZM" data-search="cavendish university main campus cuzm cuz lusaka">
           <span class="uni-check-badge" aria-hidden="true">✓</span>
           <div class="uni-logo-wrap">
-            <img src="/static/assets/images/CUZ.jpg" alt="Cavendish University Zambia">
+            <img src="/static/assets/images/CUZ.jpg" alt="Cavendish Main Campus">
           </div>
           <span class="uni-card-name">Cavendish Main Campus</span>
           <span class="uni-card-city">Lusaka</span>
         </button>
 
-        <button type="button" class="uni-card" data-uni="UNILUS" data-search="university of lusaka unilus lusaka">
+        <button type="button" class="uni-card" data-uni="CUZMED" data-search="cavendish university medical campus cuzmed kalingalinga lusaka">
+          <span class="uni-check-badge" aria-hidden="true">✓</span>
+          <div class="uni-logo-wrap">
+            <img src="/static/assets/images/CUZ.jpg" alt="Cavendish Medical Campus">
+          </div>
+          <span class="uni-card-name">Cavendish Medical Campus</span>
+          <span class="uni-card-city">Lusaka</span>
+        </button>
+
+        <button type="button" class="uni-card" data-uni="UNILUSM" data-search="university of lusaka main campus unilus unilusm lusaka">
           <span class="uni-check-badge" aria-hidden="true">✓</span>
           <div class="uni-logo-wrap">
             <img src="/static/assets/images/UNILUS.jpg" alt="UNILUS Main Campus">
@@ -75,7 +84,7 @@
           <span class="uni-card-city">Lusaka</span>
         </button>
 
-        <button type="button" class="uni-card" data-uni="UNZAM" data-search="university of zambia unza unzam lusaka">
+        <button type="button" class="uni-card" data-uni="UNZAM" data-search="university of zambia main campus unza unzam lusaka">
           <span class="uni-check-badge" aria-hidden="true">✓</span>
           <div class="uni-logo-wrap">
             <img src="/static/assets/images/UNZA.png" alt="UNZA Main Campus">
@@ -109,7 +118,8 @@
       continueBtn.disabled = !selectedUni;
     }
 
-    const saved = localStorage.getItem('selected_university');
+    const rawSaved = String(localStorage.getItem('selected_university') || '').trim().toUpperCase();
+    const saved = rawSaved === 'CUZ' ? 'CUZM' : rawSaved === 'UNILUS' ? 'UNILUSM' : (rawSaved === 'UNZA' || rawSaved === 'UNZM') ? 'UNZAM' : rawSaved;
     if (saved && cards.some((card) => card.dataset.uni === saved)) {
       selectUniversity(saved);
     }
@@ -141,6 +151,48 @@
       filterCards();
       searchInput.focus();
     });
+
+    (async function hydrateCustomCampuses() {
+      try {
+        const host = window.location.hostname;
+        const apiBase = window.location.protocol === 'https:'
+          ? `${window.location.origin}/_api`
+          : (host === 'localhost' || host === '127.0.0.1' || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host))
+            ? `http://${host}:8000`
+            : 'https://klenoboardinghouse-production.up.railway.app';
+        const res = await fetch(`${apiBase}/campuses/`, { headers: { 'x-api-key': 'd17809df9e6c4e33801af1c5ee9d11da' } });
+        if (!res.ok) return;
+        const body = await res.json().catch(() => ({}));
+        const grid = document.getElementById('uniGrid');
+        if (!grid || !Array.isArray(body.data)) return;
+        for (const c of body.data) {
+          const code = String(c.code || '').trim().toUpperCase();
+          if (!code || cards.some((card) => card.dataset.uni === code)) continue;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'uni-card';
+          btn.dataset.uni = code;
+          btn.dataset.search = `${code} ${c.name || ''} ${c.city || ''}`.toLowerCase();
+          const imgSrc = c.crest || '/static/assets/images/UNZA.png';
+          btn.innerHTML = `
+            <span class="uni-check-badge" aria-hidden="true">✓</span>
+            <div class="uni-logo-wrap"><img src="${imgSrc}" alt="${c.name || code}"></div>
+            <span class="uni-card-name"></span>
+            <span class="uni-card-city"></span>
+          `;
+          btn.querySelector('.uni-card-name').textContent = c.name || code;
+          btn.querySelector('.uni-card-city').textContent = c.city || c.sub || 'Lusaka';
+          btn.addEventListener('click', () => selectUniversity(code));
+          grid.appendChild(btn);
+          cards.push(btn);
+        }
+        if (saved && cards.some((card) => card.dataset.uni === saved)) {
+          selectUniversity(saved);
+        }
+      } catch (_) {
+        /* Fallback to static cards */
+      }
+    })();
   </script>
 </body>
 </html>

@@ -3,7 +3,11 @@ import { apiFetch, escapeHtml, getCachedPosition, isLegacyYangoBrowser, mediaUrl
 const CAMPUS_NAMES = {
   UNZAM: "UNZA Main Campus",
   UNZA: "UNZA Main Campus",
+  UNZM: "UNZA Main Campus",
+  CUZM: "Cavendish Main Campus",
   CUZ: "Cavendish Main Campus",
+  CUZMED: "Cavendish Medical Campus",
+  UNILUSM: "UNILUS Main Campus",
   UNILUS: "UNILUS Main Campus",
   CHRESO: "Chreso University",
 };
@@ -19,9 +23,17 @@ function resolveDetailCommute(data, uniCode) {
   }
   const commute = data.commute;
   if (!commute || typeof commute !== "object") return null;
-  let key = String(uniCode || "").toUpperCase();
-  if (key === "UNZA") key = "UNZAM";
-  if (key && commute[key] && typeof commute[key] === "object") return commute[key];
+  const upper = String(uniCode || "").toUpperCase();
+  const candidates = upper === "UNZA" || upper === "UNZM"
+    ? ["UNZAM", "UNZA"]
+    : upper === "CUZ" || upper === "CUZM"
+      ? ["CUZM", "CUZ"]
+      : upper === "UNILUS" || upper === "UNILUSM"
+        ? ["UNILUSM", "UNILUS"]
+        : [upper];
+  for (const key of candidates) {
+    if (key && commute[key] && typeof commute[key] === "object") return commute[key];
+  }
   const entries = Object.entries(commute).filter(([k, v]) => !k.startsWith("_") && v && typeof v === "object");
   if (!entries.length) return null;
   entries.sort((a, b) => (a[1].walk_minutes ?? 1e6) - (b[1].walk_minutes ?? 1e6));

@@ -6,10 +6,49 @@ const message = document.getElementById("message");
 
 const UNI_LABELS = {
   UNZAM: "University of Zambia student sign-up",
-  CUZ: "Cavendish University student sign-up",
-  UNILUS: "University of Lusaka student sign-up",
+  CUZM: "Cavendish Main Campus student sign-up",
+  CUZMED: "Cavendish Medical Campus student sign-up",
+  CUZ: "Cavendish Main Campus student sign-up",
+  UNILUSM: "UNILUS Main Campus student sign-up",
+  UNILUS: "UNILUS Main Campus student sign-up",
   CHRESO: "Chreso University student sign-up",
 };
+
+async function hydrateCampusSelect() {
+  const select = document.getElementById("university");
+  if (!select) return;
+  try {
+    const res = await fetch(`${API_BASE}/campuses/`, { headers: { "x-api-key": API_KEY } });
+    if (!res.ok) return;
+    const body = await res.json().catch(() => ({}));
+    const items = Array.isArray(body.data) ? body.data : [];
+    const existingValues = new Set([...select.options].map((o) => o.value));
+    const adminOption = [...select.options].find((o) => o.value === "ALL") || null;
+    for (const c of items) {
+      const code = String(c.code || "").trim().toUpperCase();
+      if (!code || existingValues.has(code)) continue;
+      const opt = document.createElement("option");
+      opt.value = code;
+      opt.textContent = `${code} (${c.name || code})`;
+      if (adminOption) {
+        select.insertBefore(opt, adminOption);
+      } else {
+        select.appendChild(opt);
+      }
+      UNI_LABELS[code] = `${c.name || code} student sign-up`;
+    }
+    const saved = String(new URLSearchParams(window.location.search).get("university") || localStorage.getItem("selected_university") || "").trim().toUpperCase();
+    if (saved && [...select.options].some((o) => o.value === saved)) {
+      select.value = saved;
+      const sub = document.getElementById("signupUniSubtitle");
+      if (sub) sub.textContent = UNI_LABELS[saved] || `${saved} student sign-up`;
+    }
+  } catch (_) {
+    /* Keep static options */
+  }
+}
+
+hydrateCampusSelect();
 
 const EYE_OPEN_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
 const EYE_CLOSED_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
@@ -163,7 +202,15 @@ if (loginForm) {
 
 if (signupForm) {
   const params = new URLSearchParams(window.location.search);
-  const preselectedUni = params.get("university") || localStorage.getItem("selected_university") || "";
+  const rawPreselected = String(params.get("university") || localStorage.getItem("selected_university") || "").trim().toUpperCase();
+  const preselectedUni =
+    rawPreselected === "CUZ"
+      ? "CUZM"
+      : rawPreselected === "UNILUS"
+        ? "UNILUSM"
+        : rawPreselected === "UNZA" || rawPreselected === "UNZM"
+          ? "UNZAM"
+          : rawPreselected;
   const uniSelect = document.getElementById("university");
   const subtitle = document.getElementById("signupUniSubtitle");
   const termsCheck = document.getElementById("termsCheck");
