@@ -27,7 +27,7 @@ export function userSession() {
 }
 
 export function clearSession() {
-  for (const key of ["access_token", "refresh_token", "user_id", "user_university", "university", "role", "device_token"]) {
+  for (const key of ["access_token", "refresh_token", "user_id", "user_university", "university", "role", "device_token", "kleno_sub_snapshot"]) {
     localStorage.removeItem(key);
   }
 }

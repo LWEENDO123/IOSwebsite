@@ -1,5 +1,5 @@
-import { apiFetch, escapeHtml, getCachedPosition, isLegacyYangoBrowser, mediaUrl, openExternalLink, prewarmGpsCache, requestCurrentPosition, resolveRouteUrl, userSession, clearSession } from "./api.js?v=20261204-1";
-import { renderRolePortal } from "./portal.js?v=20261215-3";
+import { apiFetch, escapeHtml, getCachedPosition, isLegacyYangoBrowser, mediaUrl, openExternalLink, prewarmGpsCache, requestCurrentPosition, resolveRouteUrl, userSession, clearSession } from "./api.js?v=20261225-3";
+import { renderRolePortal } from "./portal.js?v=20261225-3";
 
 const session = userSession();
 const root = document.getElementById("app");
@@ -217,6 +217,8 @@ function navIcon(name) {
     yearbook: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>',
     support: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
     premium: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>',
+    starGold: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.4l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.3l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.4z"></path></svg>',
+    chevronRight: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>',
     logout: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>',
     menu: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>',
     search: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>',
@@ -283,7 +285,249 @@ const state = {
   proxyShowListings: false,
   proxyHouses: [],
   yearbookCards: [],
+  subscription: loadSavedSubscription(),
+  subscriptionLoaded: false,
+  subscriptionLoadedAt: 0,
 };
+
+const SUB_SNAPSHOT_KEY = "kleno_sub_snapshot";
+
+function normalizeSubscriptionSnapshot(raw) {
+  const data = raw && typeof raw === "object" ? raw : {};
+  const premium = Boolean(data.premium);
+  const freeLimit = Number.isFinite(Number(data.free_contacts_limit)) ? Number(data.free_contacts_limit) : 3;
+  const freeUsed = Number.isFinite(Number(data.free_contacts_used)) ? Number(data.free_contacts_used) : 0;
+  const freeRemaining = Number.isFinite(Number(data.free_contacts_remaining))
+    ? Math.max(0, Number(data.free_contacts_remaining))
+    : Math.max(0, freeLimit - freeUsed);
+  const nextFreeUnlockAt = data.next_free_unlock_at || null;
+  let cooldownSeconds = Number.isFinite(Number(data.free_cooldown_seconds))
+    ? Math.max(0, Number(data.free_cooldown_seconds))
+    : 0;
+  let cooldownActive = Boolean(data.free_cooldown_active);
+  if (nextFreeUnlockAt) {
+    const targetMs = Date.parse(nextFreeUnlockAt);
+    if (Number.isFinite(targetMs)) {
+      const diffSec = Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
+      cooldownSeconds = diffSec;
+      cooldownActive = diffSec > 0 && freeRemaining > 0 && !premium;
+    }
+  }
+  const premiumLimit = Number.isFinite(Number(data.premium_contacts_limit)) ? Number(data.premium_contacts_limit) : 15;
+  const premiumUsed = Number.isFinite(Number(data.premium_contacts_used)) ? Number(data.premium_contacts_used) : 0;
+  const premiumRemaining = Number.isFinite(Number(data.premium_contacts_remaining))
+    ? Math.max(0, Number(data.premium_contacts_remaining))
+    : Math.max(0, premiumLimit - premiumUsed);
+  const amount = Number.isFinite(Number(data.amount)) ? Number(data.amount) : (data.intro_price_used ? 30 : 15);
+  const daysRemaining = Number.isFinite(Number(data.days_remaining)) ? Math.max(0, Number(data.days_remaining)) : 0;
+
+  return {
+    premium,
+    days_remaining: daysRemaining,
+    intro_price_used: Boolean(data.intro_price_used),
+    amount,
+    free_contacts_used: freeUsed,
+    free_contacts_limit: freeLimit,
+    free_contacts_remaining: freeRemaining,
+    free_contact_houses: Array.isArray(data.free_contact_houses) ? data.free_contact_houses.map(String) : [],
+    free_cooldown_active: cooldownActive,
+    free_cooldown_seconds: cooldownSeconds,
+    next_free_unlock_at: nextFreeUnlockAt,
+    premium_contacts_used: premiumUsed,
+    premium_contacts_limit: premiumLimit,
+    premium_contacts_remaining: premiumRemaining,
+    premium_contact_houses: Array.isArray(data.premium_contact_houses) ? data.premium_contact_houses.map(String) : [],
+  };
+}
+
+function getLiveFreeCooldownSeconds(sub) {
+  const s = sub || state.subscription || normalizeSubscriptionSnapshot({});
+  if (s.premium || s.free_contacts_remaining <= 0) return 0;
+  if (s.next_free_unlock_at) {
+    const ms = Date.parse(s.next_free_unlock_at);
+    if (Number.isFinite(ms)) return Math.max(0, Math.ceil((ms - Date.now()) / 1000));
+  }
+  return s.free_cooldown_active ? Math.max(0, Number(s.free_cooldown_seconds || 0)) : 0;
+}
+
+function formatShortWait(seconds) {
+  const mins = Math.max(1, Math.ceil(Math.max(0, Number(seconds || 0)) / 60));
+  const hours = Math.floor(mins / 60);
+  const rem = mins % 60;
+  if (hours > 0 && rem > 0) return `${hours}h ${rem}m`;
+  if (hours > 0) return `${hours}h`;
+  return `${rem}m`;
+}
+
+function loadSavedSubscription() {
+  try {
+    const raw = localStorage.getItem("kleno_sub_snapshot");
+    if (raw) return normalizeSubscriptionSnapshot(JSON.parse(raw));
+  } catch (_) {
+    /* ignore malformed cache */
+  }
+  return normalizeSubscriptionSnapshot({});
+}
+
+function saveSubscriptionSnapshot(sub) {
+  try {
+    localStorage.setItem(SUB_SNAPSHOT_KEY, JSON.stringify(sub));
+  } catch (_) {
+    /* ignore storage write errors */
+  }
+}
+
+function renderDrawerPlanCardHtml(sub) {
+  const s = sub || state.subscription || normalizeSubscriptionSnapshot({});
+  if (s.premium) {
+    const expiryLabel = s.days_remaining > 0 ? `${s.days_remaining}d left` : "Active";
+    return `
+      <div class="drawer-plan-top">
+        <span class="drawer-plan-eyebrow">Current Plan</span>
+        <span class="drawer-plan-pill premium">${navIcon("starGold")}<span>Premium · ${escapeHtml(expiryLabel)}</span></span>
+      </div>
+      <div class="drawer-plan-detail">
+        <strong>${s.premium_contacts_remaining}/${s.premium_contacts_limit} landlord calls left</strong> · Maps &amp; Yango unlocked
+      </div>
+    `;
+  }
+
+  const hasFreeCall = s.free_contacts_remaining > 0;
+  const waitSec = getLiveFreeCooldownSeconds(s);
+  return `
+    <div class="drawer-plan-top">
+      <span class="drawer-plan-eyebrow">Current Plan</span>
+      <span class="drawer-plan-pill ${hasFreeCall ? "free" : "exhausted"}">Free Plan</span>
+    </div>
+    <div class="drawer-plan-detail">
+      ${
+        hasFreeCall
+          ? (waitSec > 0
+              ? `<strong>${s.free_contacts_remaining}/${s.free_contacts_limit} free calls left</strong> · Next free call in ${escapeHtml(formatShortWait(waitSec))}`
+              : `<strong>${s.free_contacts_remaining}/${s.free_contacts_limit} free calls left</strong> · 1 per day · Maps locked`)
+          : `<strong>Free calls used (${s.free_contacts_used}/${s.free_contacts_limit})</strong> · Upgrade for more calls`
+      }
+    </div>
+  `;
+}
+
+function renderDrawerPremiumCtaHtml(sub) {
+  const s = sub || state.subscription || normalizeSubscriptionSnapshot({});
+  if (s.premium) {
+    return `
+      <span class="drawer-premium-star active" aria-hidden="true">${navIcon("starGold")}</span>
+      <span class="drawer-premium-copy">
+        <span class="drawer-premium-title-row">
+          <strong>KLENO Premium</strong>
+          <span class="drawer-premium-badge active">ACTIVE</span>
+        </span>
+        <small>${s.days_remaining > 0 ? `${s.days_remaining} days left · Extend early` : "Full access active · Manage plan"}</small>
+      </span>
+      <span class="drawer-premium-chevron" aria-hidden="true">${navIcon("chevronRight")}</span>
+    `;
+  }
+
+  const priceTag = `K${Math.round(s.amount || 15)}`;
+  const badgeText = !s.intro_price_used ? "50% OFF" : priceTag;
+  return `
+    <span class="drawer-premium-star" aria-hidden="true">${navIcon("starGold")}</span>
+    <span class="drawer-premium-copy">
+      <span class="drawer-premium-title-row">
+        <strong>Go Premium</strong>
+        <span class="drawer-premium-badge">${escapeHtml(badgeText)}</span>
+      </span>
+      <small>Maps, Yango &amp; 15 calls · ${escapeHtml(priceTag)}/mo</small>
+    </span>
+    <span class="drawer-premium-chevron" aria-hidden="true">${navIcon("chevronRight")}</span>
+  `;
+}
+
+function renderCardPlanStrip(houseId) {
+  const s = state.subscription || normalizeSubscriptionSnapshot({});
+  const hid = String(houseId || "");
+  if (s.premium) {
+    const unlockedThis = hid && s.premium_contact_houses.includes(hid);
+    return `
+      <div class="listing-plan-row">
+        <span class="card-plan-pill premium">${navIcon("starGold")}<span>${unlockedThis ? "Premium · Unlocked" : `Premium · ${s.premium_contacts_remaining}/${s.premium_contacts_limit} calls left`}</span></span>
+        <span class="card-plan-note">Maps &amp; Yango active</span>
+      </div>
+    `;
+  }
+
+  const unlockedFree = hid && s.free_contact_houses.includes(hid);
+  if (unlockedFree) {
+    return `
+      <div class="listing-plan-row">
+        <span class="card-plan-pill unlocked">✓ Free Plan · Call Unlocked</span>
+        <span class="card-plan-note">Re-call free · Maps locked</span>
+      </div>
+    `;
+  }
+
+  if (s.free_contacts_remaining > 0) {
+    const waitSec = getLiveFreeCooldownSeconds(s);
+    if (waitSec > 0) {
+      return `
+        <div class="listing-plan-row">
+          <span class="card-plan-pill locked">Free · ${s.free_contacts_remaining}/${s.free_contacts_limit} Left · Next in ${escapeHtml(formatShortWait(waitSec))}</span>
+          <button type="button" class="card-plan-upgrade-btn" data-upgrade-plan="1">${navIcon("starGold")}<span>Upgrade K${Math.round(s.amount || 15)}</span></button>
+        </div>
+      `;
+    }
+    return `
+      <div class="listing-plan-row">
+        <span class="card-plan-pill free">Free Plan · ${s.free_contacts_remaining}/${s.free_contacts_limit} Free Calls</span>
+        <span class="card-plan-note">1/day free · K${Math.round(s.amount || 15)}/mo full</span>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="listing-plan-row">
+      <span class="card-plan-pill locked">Free Plan · 0/${s.free_contacts_limit} Calls Left</span>
+      <button type="button" class="card-plan-upgrade-btn" data-upgrade-plan="1">${navIcon("starGold")}<span>Upgrade K${Math.round(s.amount || 15)}</span></button>
+    </div>
+  `;
+}
+
+function updateDrawerSubscriptionUI() {
+  const planCard = document.getElementById("drawerPlanCard");
+  if (planCard) {
+    planCard.innerHTML = renderDrawerPlanCardHtml(state.subscription);
+    planCard.classList.toggle("is-premium", Boolean(state.subscription?.premium));
+  }
+  const ctaLink = document.getElementById("drawerPremiumCta");
+  if (ctaLink) {
+    ctaLink.innerHTML = renderDrawerPremiumCtaHtml(state.subscription);
+    ctaLink.classList.toggle("is-active-premium", Boolean(state.subscription?.premium));
+  }
+}
+
+async function loadSubscriptionStatus(force = false) {
+  if (!session.university || !session.userId || session.role !== "student") return;
+  const now = Date.now();
+  if (!force && state.subscriptionLoaded && now - state.subscriptionLoadedAt < 15000) return;
+  try {
+    const uni = normalizeCampusCode(session.university);
+    const res = await apiFetch(
+      `/payments/subscription/${encodeURIComponent(uni)}/${encodeURIComponent(session.userId)}`
+    );
+    if (!res.ok) return;
+    const data = await res.json().catch(() => ({}));
+    const normalized = normalizeSubscriptionSnapshot(data);
+    state.subscription = normalized;
+    state.subscriptionLoaded = true;
+    state.subscriptionLoadedAt = now;
+    saveSubscriptionSnapshot(normalized);
+    updateDrawerSubscriptionUI();
+    if (["home", "available", "pinned"].includes(state.tab) && state.houses.length) {
+      renderListingCards();
+    }
+  } catch (_) {
+    /* keep cached subscription snapshot */
+  }
+}
 
 function toast(message) {
   const element = document.getElementById("toast");
@@ -460,15 +704,23 @@ function renderFlutterHouseCard(house, forcePinned = false) {
           }
           <span class="verified-landlord-pill">${navIcon("shieldCheck")}<span>Verified Landlord</span></span>
         </div>
+        ${renderCardPlanStrip(id)}
       </div>
     </article>
   `;
 }
 
 function bindHouseCardEvents(container, houseList) {
+  container.querySelectorAll("[data-upgrade-plan]").forEach((btn) => {
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      window.location.href = "/payment_page.html";
+    });
+  });
+
   container.querySelectorAll("[data-house]").forEach((card) => {
     card.addEventListener("click", (event) => {
-      if (event.target.closest("[data-pin]")) return;
+      if (event.target.closest("[data-pin]") || event.target.closest("[data-upgrade-plan]")) return;
       const house = houseList.find((item) => String(item.id) === card.dataset.house);
       if (house) openDetail(house);
     });
@@ -558,6 +810,10 @@ function renderStudentShell() {
         </div>
       </div>
 
+      <div class="drawer-plan-card ${state.subscription?.premium ? "is-premium" : ""}" id="drawerPlanCard">
+        ${renderDrawerPlanCardHtml(state.subscription)}
+      </div>
+
       <nav class="drawer-nav">
         ${drawerItems
           .map(
@@ -573,6 +829,10 @@ function renderStudentShell() {
             </button>`
           )
           .join("")}
+
+        <a class="drawer-premium-cta ${state.subscription?.premium ? "is-active-premium" : ""}" id="drawerPremiumCta" href="/payment_page.html">
+          ${renderDrawerPremiumCtaHtml(state.subscription)}
+        </a>
 
         <div class="drawer-divider"></div>
 
@@ -592,10 +852,6 @@ function renderStudentShell() {
           <span class="nav-icon">${navIcon("support")}</span>
           <span>Customer Support</span>
         </button>
-        <a class="drawer-link" href="/payment_page.html">
-          <span class="nav-icon">${navIcon("premium")}</span>
-          <span>Go Premium</span>
-        </a>
       </nav>
 
       <div class="drawer-footer">
@@ -718,6 +974,7 @@ function renderStudentShell() {
   document.getElementById("menuButton").addEventListener("click", () => {
     closeCampusDrawer();
     document.body.classList.add("drawer-open");
+    loadSubscriptionStatus();
   });
   document.getElementById("drawerBackdrop").addEventListener("click", closeAllDrawers);
   document.getElementById("closeCampusDrawerBtn")?.addEventListener("click", closeCampusDrawer);
@@ -2463,8 +2720,14 @@ if (session.role === "admin" || session.role === "landlord") {
 } else {
   renderStudentShell();
   renderCurrentView();
+  loadSubscriptionStatus(true);
   loadDynamicCampuses();
   prewarmGpsCache();
   pollNotifications(true);
   window.setInterval(() => pollNotifications(false), 12000);
+  window.addEventListener("pageshow", () => {
+    state.subscription = loadSavedSubscription();
+    updateDrawerSubscriptionUI();
+    loadSubscriptionStatus(true);
+  });
 }

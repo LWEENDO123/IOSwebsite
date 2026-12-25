@@ -1,4 +1,4 @@
-import { apiFetch, escapeHtml, getCachedPosition, isLegacyYangoBrowser, mediaUrl, openExternalLink, requestCurrentPosition, resolveRouteUrl, userSession } from "./api.js?v=20261204-1";
+import { apiFetch, escapeHtml, getCachedPosition, isLegacyYangoBrowser, mediaUrl, openExternalLink, requestCurrentPosition, resolveRouteUrl, userSession } from "./api.js?v=20261225-3";
 
 const CAMPUS_NAMES = {
   UNZAM: "UNZA Main Campus",
@@ -519,6 +519,228 @@ async function openDirections(provider) {
   }
 }
 
+function formatWaitDuration(seconds) {
+  const totalMins = Math.max(1, Math.ceil(Math.max(0, Number(seconds || 0)) / 60));
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hours > 0 && mins > 0) return `${hours}h ${mins}m`;
+  if (hours > 0) return `${hours}h`;
+  return `${mins}m`;
+}
+
+function syncContactQuotaSnapshot(payload, targetHouseId, unlockedNow = false) {
+  if (!payload || typeof payload !== "object") return;
+  try {
+    const raw = localStorage.getItem("kleno_sub_snapshot");
+    const cur = raw ? JSON.parse(raw) : {};
+    const next = { ...cur };
+    if (typeof payload.is_premium === "boolean") next.premium = payload.is_premium;
+    if (typeof payload.free_contacts_used === "number") next.free_contacts_used = payload.free_contacts_used;
+    if (typeof payload.free_contacts_limit === "number") next.free_contacts_limit = payload.free_contacts_limit;
+    if (typeof payload.free_contacts_remaining === "number") next.free_contacts_remaining = payload.free_contacts_remaining;
+    if (typeof payload.free_cooldown_active === "boolean") next.free_cooldown_active = payload.free_cooldown_active;
+    if (typeof payload.retry_after_seconds === "number") next.free_cooldown_seconds = payload.retry_after_seconds;
+    if (Object.prototype.hasOwnProperty.call(payload, "next_free_unlock_at")) {
+      next.next_free_unlock_at = payload.next_free_unlock_at || null;
+    }
+    if (typeof payload.premium_contacts_used === "number") next.premium_contacts_used = payload.premium_contacts_used;
+    if (typeof payload.premium_contacts_limit === "number") next.premium_contacts_limit = payload.premium_contacts_limit;
+    if (unlockedNow && targetHouseId) {
+      const hid = String(targetHouseId);
+      if (payload.is_premium) {
+        const list = Array.isArray(next.premium_contact_houses) ? next.premium_contact_houses.map(String) : [];
+        if (!list.includes(hid)) list.push(hid);
+        next.premium_contact_houses = list;
+        next.premium_contacts_remaining = Math.max(0, (next.premium_contacts_limit || 15) - (next.premium_contacts_used || list.length));
+      } else {
+        const list = Array.isArray(next.free_contact_houses) ? next.free_contact_houses.map(String) : [];
+        if (!list.includes(hid)) list.push(hid);
+        next.free_contact_houses = list;
+      }
+    }
+    localStorage.setItem("kleno_sub_snapshot", JSON.stringify(next));
+  } catch (_) {
+    /* ignore storage sync failure */
+  }
+}
+
+const PENDING_SCOUT_KEY = "kleno_pending_scout_call";
+
+async function submitScoutAvailabilityReport(statusVal, buttonsContainer, statusMsgEl) {
+  if (!houseId || isDemo) return;
+  const buttons = buttonsContainer ? Array.from(buttonsContainer.querySelectorAll("[data-scout-status]")) : [];
+  buttons.forEach((b) => { b.disabled = true; });
+  try {
+    const res = await apiFetch(`/home/boardinghouse/${encodeURIComponent(houseId)}/availability-report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        university,
+        student_id: studentId,
+        status: statusVal,
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.detail || "Could not send availability report.");
+    try { sessionStorage.removeItem(PENDING_SCOUT_KEY); } catch (_) {}
+    buttons.forEach((b) => {
+      b.classList.toggle("selected", b.dataset.scoutStatus === statusVal);
+    });
+    if (statusMsgEl) {
+      statusMsgEl.textContent = body.message || "Thank you! Your update has been sent to KLENO admin.";
+      statusMsgEl.classList.add("saved");
+    }
+    toast(body.message || "Availability feedback recorded.");
+  } catch (err) {
+    toast(err.message || "Could not save feedback.");
+    buttons.forEach((b) => { b.disabled = false; });
+  }
+}
+
+function openContactLandlordModal(phone, data) {
+  document.getElementById("contactLandlordModal")?.remove();
+  const cleanTel = String(phone).replace(/\s+/g, "");
+  let subNote = "";
+  if (data.is_premium === false && typeof data.free_contacts_used === "number") {
+    const limit = data.free_contacts_limit || 3;
+    const rem = typeof data.free_contacts_remaining === "number"
+      ? data.free_contacts_remaining
+      : Math.max(0, limit - data.free_contacts_used);
+    if (data.already_unlocked) {
+      subNote = `Already unlocked (${data.free_contacts_used}/${limit} used). Re-calling this house is free.`;
+    } else if (rem > 0) {
+      subNote = `Free trial unlock (${data.free_contacts_used}/${limit} used · ${rem} left). Next free call in 24h.`;
+    } else {
+      subNote = `Free trial unlock (${data.free_contacts_used}/${limit} used). Upgrade to K15 for more houses.`;
+    }
+  }
+
+  const modal = document.createElement("div");
+  modal.id = "contactLandlordModal";
+  modal.className = "modal-backdrop";
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3>Contact Landlord</h3>
+        <button type="button" class="icon-button" id="closeContactModal" aria-label="Close">✕</button>
+      </div>
+      <div class="contact-phone-box">
+        <div class="contact-phone-label">Landlord Number</div>
+        <div class="contact-phone-value">${escapeHtml(phone)}</div>
+        ${subNote ? `<div class="contact-phone-sub">${escapeHtml(subNote)}</div>` : ""}
+      </div>
+      <div class="kleno-dialer-tip">
+        Tell the landlord you got the number from <strong>KLENO</strong>.
+      </div>
+      <div style="display:grid;gap:10px;">
+        <a class="primary-button"
+           id="launchDialerBtn"
+           style="display:grid;place-items:center;text-decoration:none;background:#10B981;border-color:#059669;"
+           href="tel:${escapeHtml(cleanTel)}">Call ${escapeHtml(phone)}</a>
+        ${
+          data.is_premium === false
+            ? `<button type="button" class="text-button" id="upgradeFromContactModal">Need more calls? Upgrade (ZMW 15)</button>`
+            : ""
+        }
+      </div>
+      <div class="scout-report-box" id="scoutReportBox">
+        <div class="scout-report-title">After calling — did they have space?</div>
+        <div class="scout-report-actions" id="scoutReportActions">
+          <button type="button" class="scout-pill-btn avail" data-scout-status="available">✓ Available</button>
+          <button type="button" class="scout-pill-btn full" data-scout-status="full">✕ It's Full</button>
+          <button type="button" class="scout-pill-btn muted" data-scout-status="no_answer">◔ No Answer</button>
+        </div>
+        <div class="scout-report-status" id="scoutReportStatus">Your report alerts KLENO admin to verify with the landlord.</div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+  modal.querySelector("#closeContactModal").addEventListener("click", () => modal.remove());
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.remove();
+  });
+  modal.querySelector("#upgradeFromContactModal")?.addEventListener("click", () => {
+    modal.remove();
+    window.location.assign("/payment_page.html");
+  });
+  modal.querySelector("#launchDialerBtn")?.addEventListener("click", () => {
+    try {
+      sessionStorage.setItem(PENDING_SCOUT_KEY, JSON.stringify({ houseId, phone, ts: Date.now() }));
+    } catch (_) {}
+  });
+
+  const actionsEl = modal.querySelector("#scoutReportActions");
+  const statusEl = modal.querySelector("#scoutReportStatus");
+  modal.querySelectorAll("[data-scout-status]").forEach((btn) => {
+    btn.addEventListener("click", () => submitScoutAvailabilityReport(btn.dataset.scoutStatus, actionsEl, statusEl));
+  });
+}
+
+function openPostCallScoutFollowup(phone) {
+  if (document.getElementById("contactLandlordModal") || document.getElementById("scoutFollowupModal")) return;
+  const modal = document.createElement("div");
+  modal.id = "scoutFollowupModal";
+  modal.className = "modal-backdrop";
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3>Quick Call Check</h3>
+        <button type="button" class="icon-button" id="closeScoutFollowup" aria-label="Close">✕</button>
+      </div>
+      <p style="margin:0 0 12px;font-size:14px;color:#374151;line-height:1.5;">
+        How did your call to <strong>${escapeHtml(phone || "the landlord")}</strong> go? Let other students know if rooms are still available.
+      </p>
+      <div class="scout-report-actions" id="scoutFollowupActions">
+        <button type="button" class="scout-pill-btn avail" data-scout-status="available">✓ Available</button>
+        <button type="button" class="scout-pill-btn full" data-scout-status="full">✕ It's Full</button>
+        <button type="button" class="scout-pill-btn muted" data-scout-status="no_answer">◔ No Answer</button>
+      </div>
+      <div class="scout-report-status" id="scoutFollowupStatus" style="margin-top:10px;">Reports go to KLENO admin to confirm with the landlord.</div>
+      <div style="margin-top:12px;text-align:right;">
+        <button type="button" class="text-button" id="skipScoutFollowup">Skip</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  const close = () => {
+    try { sessionStorage.removeItem(PENDING_SCOUT_KEY); } catch (_) {}
+    modal.remove();
+  };
+  modal.querySelector("#closeScoutFollowup").addEventListener("click", close);
+  modal.querySelector("#skipScoutFollowup").addEventListener("click", close);
+  modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
+
+  const actionsEl = modal.querySelector("#scoutFollowupActions");
+  const statusEl = modal.querySelector("#scoutFollowupStatus");
+  modal.querySelectorAll("[data-scout-status]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await submitScoutAvailabilityReport(btn.dataset.scoutStatus, actionsEl, statusEl);
+      window.setTimeout(close, 900);
+    });
+  });
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || isDemo) return;
+  try {
+    const raw = sessionStorage.getItem(PENDING_SCOUT_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.houseId !== houseId) return;
+    if (Date.now() - Number(parsed.ts || 0) > 15 * 60 * 1000) {
+      sessionStorage.removeItem(PENDING_SCOUT_KEY);
+      return;
+    }
+    sessionStorage.removeItem(PENDING_SCOUT_KEY);
+    if (document.getElementById("contactLandlordModal")) {
+      document.getElementById("scoutReportBox")?.classList.add("pulse");
+      return;
+    }
+    openPostCallScoutFollowup(parsed.phone || "");
+  } catch (_) {}
+});
+
 async function callLandlord() {
   const button = document.getElementById("callLandlord");
   button.disabled = true;
@@ -526,29 +748,40 @@ async function callLandlord() {
     const query = new URLSearchParams({ university, student_id: studentId });
     const response = await apiFetch(`/home/boardinghouse/${encodeURIComponent(houseId)}/landlord-phone?${query}`);
     const data = await response.json().catch(() => ({}));
-    const phone = data.phone_number || house?.phone_number;
 
-    if (phone) {
+    if (response.status === 403 || data.upgrade_required) {
+      syncContactQuotaSnapshot(data, houseId, false);
+      const isCooldown = data.reason === "daily_cooldown" || data.reason === "device_daily_cooldown";
+      const waitStr = formatWaitDuration(data.retry_after_seconds);
+      const modalTitle = isCooldown ? "Daily Free Call Used" : "Unlock More Landlords";
+      const fallbackMsg = isCooldown
+        ? `Next free call unlocks in ${waitStr}. Upgrade to KLENO Premium (ZMW 15 first month) to unlock right now.`
+        : "Free contact limit reached (3/3 used). Upgrade to KLENO Premium (ZMW 15 first month) to call more landlords and unlock Google Maps & Yango.";
       showLinksModal(
-        "Contact Landlord",
-        `Phone number: ${phone}`,
-        [{ label: `Call ${phone}`, href: `tel:${String(phone).replace(/\s+/g, "")}`, external: false }]
+        modalTitle,
+        data.message || data.detail || fallbackMsg,
+        [{ label: isCooldown ? "Unlock Now — ZMW 15 →" : "Upgrade to Premium — ZMW 15 →", href: "/payment_page.html", external: false }],
+        { label: "Try Live Yango & Maps Demo", onClick: () => window.location.assign("/detail.html?demo=1&guide=1") }
       );
+      return;
+    }
+
+    if (!response.ok) {
+      toast(data.message || data.detail || "Could not retrieve landlord contact.");
+      return;
+    }
+
+    const phone = data.phone_number;
+    if (phone) {
+      syncContactQuotaSnapshot(data, houseId, true);
+      openContactLandlordModal(phone, data);
     } else if (data.message) {
       toast(data.message);
     } else {
       toast("Landlord phone number is not available.");
     }
   } catch (error) {
-    if (house?.phone_number) {
-      showLinksModal(
-        "Contact Landlord",
-        `Phone number: ${house.phone_number}`,
-        [{ label: `Call ${house.phone_number}`, href: `tel:${String(house.phone_number).replace(/\s+/g, "")}`, external: false }]
-      );
-    } else {
-      toast(error.message || "Could not retrieve landlord contact.");
-    }
+    toast(error.message || "Could not retrieve landlord contact.");
   } finally {
     button.disabled = false;
   }

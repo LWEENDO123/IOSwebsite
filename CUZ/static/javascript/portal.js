@@ -1,4 +1,4 @@
-import { requestCurrentPosition } from "./api.js?v=20261204-1";
+import { requestCurrentPosition } from "./api.js?v=20261225-3";
 
 const DEFAULT_CAMPUSES = [
   { code: "UNZAM", name: "UNZA Main Campus", label: "UNZAM (UNZA Main)", cluster: "kalingalinga", builtin: true },
@@ -101,10 +101,15 @@ export function renderRolePortal(session, helpers) {
   }
 
   const pState = {
-    tab: "listings", // "listings" | "records" | "tools"
+    tab: "listings", // "listings" | "reports" | "records" | "tools"
     campuses: DEFAULT_CAMPUSES.map((c) => ({ ...c })),
     listings: [],
     landlords: [],
+    scoutReports: [],
+    scoutPriorityCount: 0,
+    scoutLoading: false,
+    scoutError: "",
+    scoutFilter: "all", // "all" | "priority" | "watch"
     records: [],
     reminders: [],
     recordsSummary: {
@@ -262,6 +267,25 @@ export function renderRolePortal(session, helpers) {
       pState.error = err.message || "Failed to load boarding houses.";
     } finally {
       pState.loading = false;
+      renderShell();
+    }
+  }
+
+  async function loadScoutReports() {
+    if (!isAdmin) return;
+    pState.scoutLoading = true;
+    pState.scoutError = "";
+    if (pState.tab === "reports") renderShell();
+    try {
+      const res = await apiFetch("/boardinghouse/admin/availability-reports");
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.detail || `Server returned ${res.status}`);
+      pState.scoutReports = Array.isArray(body.data) ? body.data : [];
+      pState.scoutPriorityCount = Number(body.priority_count || 0);
+    } catch (err) {
+      pState.scoutError = err.message || "Failed to load availability reports.";
+    } finally {
+      pState.scoutLoading = false;
       renderShell();
     }
   }
@@ -612,9 +636,96 @@ export function renderRolePortal(session, helpers) {
     `;
   }
 
+  function renderReportsTab() {
+    const allReports = pState.scoutReports || [];
+    const priorityTotal = allReports.filter((r) => r.severity === "priority").length;
+    const watchTotal = allReports.filter((r) => r.severity === "watch").length;
+    const items = allReports.filter((r) => {
+      if (pState.scoutFilter === "priority") return r.severity === "priority";
+      if (pState.scoutFilter === "watch") return r.full_count >= 1;
+      return true;
+    });
+
+    return `
+      <section class="portal-hero">
+        <div>
+          <h2>Availability Scout Reports</h2>
+          <p>Call landlords to verify student "It's Full" flags before changing room availability</p>
+        </div>
+        <button type="button" class="portal-action-btn primary" id="refreshScoutReportsBtn">↻ Refresh</button>
+      </section>
+
+      <div class="filters portal-campus-chips" style="margin-bottom:14px;">
+        <button type="button" class="filter-chip ${pState.scoutFilter === "all" ? "active" : ""}" data-scout-filter="all">All Open (${allReports.length})</button>
+        <button type="button" class="filter-chip ${pState.scoutFilter === "priority" ? "active" : ""}" data-scout-filter="priority">2+ Full Flags (${priorityTotal})</button>
+        <button type="button" class="filter-chip ${pState.scoutFilter === "watch" ? "active" : ""}" data-scout-filter="watch">Any Full Flag (${priorityTotal + watchTotal})</button>
+      </div>
+
+      ${
+        pState.scoutLoading
+          ? `<div class="state-panel"><div><strong>Loading reports…</strong>Checking student scout submissions.</div></div>`
+          : pState.scoutError
+            ? `<div class="state-panel"><div><strong>Could not load scout reports</strong>${escapeHtml(pState.scoutError)}<br><button type="button" class="text-button" id="retryScoutBtn">Try again</button></div></div>`
+            : !items.length
+              ? `<div class="state-panel"><div><strong>No open availability reports</strong>Students' post-call updates will appear here whenever someone reports a house is full.</div></div>`
+              : `<div class="scout-admin-grid">
+                  ${items.map((item) => {
+                    const sevLabel =
+                      item.severity === "priority"
+                        ? `Needs Call · ${item.full_count} Full Reports`
+                        : item.severity === "watch"
+                          ? "1 Full Report (Watch)"
+                          : "Caller Check";
+                    const latestLabel = item.latest_reported_at
+                      ? new Date(item.latest_reported_at).toLocaleString()
+                      : "";
+                    const cleanPhone = String(item.landlord_phone || "").replace(/\s+/g, "");
+                    return `
+                      <article class="scout-report-card ${escapeHtml(item.severity || "info")}">
+                        <div class="scout-card-top">
+                          <div>
+                            <h3>${escapeHtml(item.house_name || item.house_id)}</h3>
+                            <p class="scout-card-sub">
+                              📍 ${escapeHtml(item.house_location || "No location")} &bull; ID: ${escapeHtml(item.house_id)}
+                            </p>
+                          </div>
+                          <span class="scout-severity-badge ${escapeHtml(item.severity || "info")}">${escapeHtml(sevLabel)}</span>
+                        </div>
+
+                        <div class="scout-counts-row">
+                          <span class="scout-count-chip full">✕ ${item.full_count || 0} Full</span>
+                          <span class="scout-count-chip avail">✓ ${item.available_count || 0} Available</span>
+                          <span class="scout-count-chip noans">◔ ${item.no_answer_count || 0} No Answer</span>
+                          ${latestLabel ? `<span class="portal-id-tag">Latest: ${escapeHtml(latestLabel)}</span>` : ""}
+                        </div>
+
+                        <div class="scout-call-strip">
+                          <span>Landlord Phone: <strong>${escapeHtml(item.landlord_phone || "Not listed")}</strong></span>
+                          ${
+                            cleanPhone
+                              ? `<a class="scout-call-link" href="tel:${escapeHtml(cleanPhone)}">📞 Call ${escapeHtml(item.landlord_phone)}</a>`
+                              : ""
+                          }
+                        </div>
+
+                        <div class="portal-card-actions">
+                          <button type="button" class="portal-action-btn danger" data-scout-resolve="${escapeHtml(item.house_id)}" data-resolve-action="confirmed_full" data-mark-full="1">Mark Open Rooms Full &amp; Resolve</button>
+                          <button type="button" class="portal-action-btn primary" data-scout-edit="${escapeHtml(item.house_id)}">Edit Specific Rooms</button>
+                          <button type="button" class="portal-action-btn" data-scout-resolve="${escapeHtml(item.house_id)}" data-resolve-action="confirmed_available" data-mark-full="0">Still Available (Dismiss)</button>
+                        </div>
+                      </article>
+                    `;
+                  }).join("")}
+                </div>`
+      }
+    `;
+  }
+
   function renderShell() {
     document.title = `${isAdmin ? "Admin Portal" : "Landlord Portal"} | KLENO`;
     const dueAlertCount = !isAdmin ? pState.reminders.length : 0;
+    const scoutCount = isAdmin ? (pState.scoutReports || []).length : 0;
+    const scoutAlert = isAdmin && pState.scoutPriorityCount > 0;
     root.innerHTML = `
       <div class="app-shell portal-shell">
         <header class="topbar portal-topbar">
@@ -628,6 +739,9 @@ export function renderRolePortal(session, helpers) {
             isAdmin
               ? `<div class="portal-tabs">
                   <button type="button" class="portal-tab-btn ${pState.tab === "listings" ? "active" : ""}" data-portal-tab="listings">Listings</button>
+                  <button type="button" class="portal-tab-btn ${pState.tab === "reports" ? "active" : ""}" data-portal-tab="reports">
+                    Reports${scoutCount > 0 ? `<span class="portal-tab-badge ${scoutAlert ? "alert" : ""}">${scoutCount}</span>` : ""}
+                  </button>
                   <button type="button" class="portal-tab-btn ${pState.tab === "tools" ? "active" : ""}" data-portal-tab="tools">Tools</button>
                 </div>`
               : `<div class="portal-tabs">
@@ -643,9 +757,11 @@ export function renderRolePortal(session, helpers) {
           ${
             pState.tab === "tools" && isAdmin
               ? renderToolsTab()
-              : pState.tab === "records" && !isAdmin
-                ? renderRecordsTab()
-                : renderListingsTab()
+              : pState.tab === "reports" && isAdmin
+                ? renderReportsTab()
+                : pState.tab === "records" && !isAdmin
+                  ? renderRecordsTab()
+                  : renderListingsTab()
           }
         </main>
       </div>
@@ -653,6 +769,56 @@ export function renderRolePortal(session, helpers) {
     `;
 
     bindShellEvents();
+  }
+
+  function bindReportsEvents() {
+    document.getElementById("refreshScoutReportsBtn")?.addEventListener("click", loadScoutReports);
+    document.getElementById("retryScoutBtn")?.addEventListener("click", loadScoutReports);
+    root.querySelectorAll("[data-scout-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pState.scoutFilter = btn.dataset.scoutFilter || "all";
+        renderShell();
+      });
+    });
+    root.querySelectorAll("[data-scout-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const house = pState.listings.find((h) => h.id === btn.dataset.scoutEdit);
+        if (house) {
+          openQuickAvailabilityModal(house);
+        } else {
+          toast("Loading house details… try refreshing listings.");
+        }
+      });
+    });
+    root.querySelectorAll("[data-scout-resolve]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const hid = btn.dataset.scoutResolve;
+        const action = btn.dataset.resolveAction || "dismissed";
+        const markFull = btn.dataset.markFull === "1";
+        if (markFull && !window.confirm("Mark all currently Available rooms in this house as Unavailable (Full) and resolve open reports?")) {
+          return;
+        }
+        btn.disabled = true;
+        try {
+          const res = await apiFetch(`/boardinghouse/admin/availability-reports/${encodeURIComponent(hid)}/resolve`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, mark_open_rooms_full: markFull }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(body.detail || "Could not resolve reports");
+          toast(
+            markFull
+              ? `Updated ${body.rooms_marked_full?.length || 0} room(s) to Full & resolved reports.`
+              : "Reports marked as confirmed available."
+          );
+          await Promise.all([loadScoutReports(), loadListings()]);
+        } catch (err) {
+          toast(err.message || "Failed to update report status.");
+          btn.disabled = false;
+        }
+      });
+    });
   }
 
   function bindShellEvents() {
@@ -665,11 +831,16 @@ export function renderRolePortal(session, helpers) {
     root.querySelectorAll("[data-portal-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         pState.tab = btn.dataset.portalTab;
+        if (pState.tab === "reports" && isAdmin && !pState.scoutLoading) {
+          loadScoutReports();
+          return;
+        }
         renderShell();
       });
     });
 
     bindListingControlsOnly();
+    bindReportsEvents();
     bindRecordsControlsOnly();
     bindToolsEvents();
   }
@@ -2505,5 +2676,6 @@ export function renderRolePortal(session, helpers) {
   fetchCampuses();
   fetchLandlords();
   loadListings();
+  if (isAdmin) loadScoutReports();
   if (!isAdmin) loadRecords();
 }
